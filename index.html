@@ -113,7 +113,7 @@ textarea{min-height:96px;resize:vertical;margin-top:8px}
 
 <script>
 /* PASTE YOUR DISCORD WEBHOOK URL BETWEEN THE QUOTES (Discord: channel settings → Integrations → Webhooks → Copy Webhook URL) */
-const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1579940715440373902/SkVYX5dKsUeKmCD0WDrMNGybDbXu3_SUj46NXJ62Ia6vYza2KDaJeOjk_L523rfGlTc6";
+const DISCORD_WEBHOOK = "";
 </script>
 <script>
 {
@@ -174,8 +174,8 @@ function cardHTML(c){
   if(c.kind==="nums")return h+`<div class="nums">${c.items.map(it=>`<label>${esc(it.l)}<input class="f${isTemp(c,it)&&isHot(v[it.id],it)?" hot":""}"${isTemp(c,it)?" data-temp":""} inputmode="decimal" data-id="${it.id}" value="${esc(v[it.id]??"")}" placeholder="${it.l==="Walk-in temp"||c.unit==="°F"?"°F":"#"}"></label>`).join("")}</div><div class="hotmsg" id="hm-${c.id}" role="alert">${hotMsg(c)}</div></section>`;
   if(c.kind==="chores"){const ph=photo();return h+`<p class="hint">Take a photo of the chore board.</p><div class="photo">${ph?`<img src="${ph}" alt="Chore board photo">`:""}<div class="acts"><label class="pri">${ph?"Retake photo":"Take a photo of the chore board"}<input type="file" accept="image/*" capture="environment" data-photo="${c.id}"></label>${ph?`<button data-rmphoto="${c.id}">Remove</button>`:""}</div><p class="hint" id="phn" role="status"></p></div></section>`}
   if(c.kind==="notes"||c.kind==="broken")return h+`<textarea class="f" data-id="${c.id}" aria-label="${esc(c.h)}" placeholder="${c.kind==="broken"?"What's broken, and where":"Anything the next lead or the manager should know"}">${esc(v[c.id]??"")}</textarea></section>`;
-  if(c.blends)h+=`<div class="pairs"><span class="hd">${esc(c.blends)}</span><span class="hd">Amt.</span>${Array.from({length:5},(_,i)=>{const b=v[c.id+"_b"+i]??"",oth=b==="__other"||(b&&!BLENDS.includes(b)),ot=b==="__other"?(v[c.id+"_o"+i]??""):oth?b:"";
-    return `<div class="bl"><select class="f" data-id="${c.id}_b${i}" data-blend="${c.id}_o${i}" aria-label="Blend ${i+1}"><option value="">Pick a blend</option>${BLENDS.map(x=>`<option${b===x?" selected":""}>${esc(x)}</option>`).join("")}<option value="__other"${oth?" selected":""}>Other (type it in)</option></select><input class="f" data-id="${c.id}_o${i}" aria-label="Other blend ${i+1}" placeholder="Blend name" value="${esc(ot)}"${oth?"":" hidden"}></div><input class="f" data-id="${c.id}_a${i}" inputmode="decimal" aria-label="Amount for blend ${i+1}" value="${esc(v[c.id+"_a"+i]??"")}">`}).join("")}</div>`;
+  if(c.blends)h+=`<div class="pairs"><span class="hd">${esc(c.blends)}</span><span class="hd">Lbs.</span>${Array.from({length:5},(_,i)=>{const b=v[c.id+"_b"+i]??"",oth=b==="__other"||(b&&!BLENDS.includes(b)),ot=b==="__other"?(v[c.id+"_o"+i]??""):oth?b:"";
+    return `<div class="bl"><select class="f" data-id="${c.id}_b${i}" data-blend="${c.id}_o${i}" aria-label="Blend ${i+1}"><option value="">Pick a blend</option>${BLENDS.map(x=>`<option${b===x?" selected":""}>${esc(x)}</option>`).join("")}<option value="__other"${oth?" selected":""}>Other (type it in)</option></select><input class="f" data-id="${c.id}_o${i}" aria-label="Other blend ${i+1}" placeholder="Blend name" value="${esc(ot)}"${oth?"":" hidden"}></div><input class="f" data-id="${c.id}_a${i}" inputmode="decimal" aria-label="Pounds of blend ${i+1}" value="${esc(v[c.id+"_a"+i]??"")}">`}).join("")}</div>`;
   h+=c.items.map(it=>{const val=v[it.id],L=esc(it.l);
     if(it.t==="#")return it.l?`<div class="sub">${it.l}</div>`:`<div class="sub" aria-hidden="true" style="border-bottom-width:1px;margin-top:8px"></div>`;
     if("ytcq".includes(it.t))return rowHTML(it);
@@ -226,28 +226,32 @@ function summary(){
   const tm=st.time?(()=>{let[h,m]=st.time.split(":").map(Number);const ap=h>=12?"PM":"AM";h=h%12||12;return`${h}:${String(m).padStart(2,"0")} ${ap}`})():"";
   const nm=x=>x.replace(/\?$/,"").replace(" (#)","");
   let yes=0,nskip=0,red=false,minor=false;const no=[],skip=[],hot=[],flag=[],N=[];
-  S.cards.forEach(c=>{const its=scored(c),sk=[];its.forEach(it=>{if(!isDone(it)){if(it.t!=="p")sk.push(it.l)}else if(v[it.id]==="n"){no.push(`- **${nm(it.l)}** — ${val(v[it.id+"_why"])||"_no reason given_"}`);if(IMPORTANT.test(c.h))red=true;else minor=true}else yes++});
-    if(sk.length){nskip+=sk.length;minor=true;skip.push(`- **${c.h.replace(/\*$/,"")}** — ${sk.length===its.filter(i=>i.t!=="p").length&&sk.length>1?"all "+sk.length:sk.map(nm).join(", ")}`)}});
+  S.cards.forEach(c=>{const its=scored(c),G=[];let g={n:c.h.replace(/\*$/,""),all:0,sk:[]};G.push(g);
+    const subOf={};if(c.items){let cur="";c.items.forEach(it=>{if(it.t==="#")cur=(it.l||"").replace(/<[^>]+>/g,"").replace(/[,(].*$/,"").trim();else subOf[it.id]=cur})}
+    its.forEach(it=>{const sb=subOf[it.id]||"";if(sb!==(g.sub||"")){g=G.find(x=>(x.sub||"")===sb)||(G.push({n:sb||c.h.replace(/\*$/,""),sub:sb,all:0,sk:[]}),G[G.length-1])}
+      if(it.t!=="p")g.all++;
+      if(!isDone(it)){if(it.t!=="p")g.sk.push(it.l)}else if(v[it.id]==="n"){no.push(`❌ **${nm(it.l)}** — ${val(v[it.id+"_why"])||"_no reason given_"}`);if(IMPORTANT.test(c.h))red=true;else minor=true}else yes++});
+    G.forEach(g=>{if(!g.sk.length)return;nskip+=g.sk.length;minor=true;skip.push(`- **${g.n}** — ${g.sk.length===g.all&&g.all>1?"all "+g.all:g.sk.map(nm).join(", ")}`)})});
   S.cards.forEach(c=>c.kind==="nums"&&c.items.forEach(it=>{if(isTemp(c,it)&&isHot(v[it.id],it)){hot.push(`- **${it.l}** — ${val(v[it.id])}°F (should be below ${LIMIT(it)}°)`);red=true}}));
   S.cards.forEach(c=>{if(c.kind==="broken"&&val(v[c.id])){flag.push(`- **Broken equipment** — ${val(v[c.id])}`);red=true}});
   S.cards.forEach(c=>c.items&&c.items.forEach(i=>{if(i.t==="q"&&v[i.id]==="yes"){flag.push(`- **${nm(i.l)}** — ${val(v[i.id+"_where"])||"_location not given_"}`);minor=true}}));
   S.cards.forEach(c=>{if(c.kind==="chores"&&!photo()){flag.push("- **No chore board photo**");minor=true}});
   S.cards.forEach(c=>{if(!c.blends)return;
-    const bn=i=>v[c.id+"_b"+i]==="__other"?val(v[c.id+"_o"+i]):val(v[c.id+"_b"+i]);const b=[0,1,2,3,4].filter(i=>bn(i)).map(i=>`${bn(i)} ×${val(v[c.id+"_a"+i])||"?"}`);N.push(["Blends",b.join(" · ")||"none"]);
-    const n=c.items.filter(i=>i.t==="n"&&val(v[i.id])).map(i=>`${i.l.replace("Bags of ","").replace(" (#)","")} ${val(v[i.id])}`);if(n.length)N.push(["Bags",n.join(" · ")]);
+    const bn=i=>v[c.id+"_b"+i]==="__other"?val(v[c.id+"_o"+i]):val(v[c.id+"_b"+i]);const b=[0,1,2,3,4].filter(i=>bn(i)).map(i=>`${bn(i)} x ${val(v[c.id+"_a"+i])||"?"} lb`);N.push(["I made...",b.join(" · ")||"none"]);
+    const n=c.items.filter(i=>i.t==="n"&&val(v[i.id])).map(i=>`${i.l.replace("Bags of ","").replace(" (#)","")} x ${val(v[i.id])}`);if(n.length)N.push(["Current stock:",n.join(" · ")]);
     const cb=c.items.filter(i=>/cold brew/i.test(i.l)&&v[i.id]).map(i=>`${/harvest/i.test(i.l)?"harvested":"made"} ${v[i.id]==="y"?"✅":"❌"}`);if(cb.length)N.push(["Cold brew",cb.join(" ")])});
   S.cards.forEach(c=>{if(c.kind!=="nums")return;const tp=c.items.find(i=>i.l==="Walk-in temp");
-    const t=c.items.filter(i=>i!==tp&&val(v[i.id])).map(i=>isTemp(c,i)&&isHot(v[i.id],i)?`**${i.l} ${val(v[i.id])}° 🌡️**`:`${i.l} ${val(v[i.id])}${c.unit==="°F"?"°":""}`);if(tp&&val(v[tp.id]))t.unshift(`**${val(v[tp.id])}°F${isHot(v[tp.id],tp)?" 🌡️":""}**`);
+    const t=c.items.filter(i=>i!==tp&&val(v[i.id])).map(i=>isTemp(c,i)&&isHot(v[i.id],i)?`**${i.l} ${val(v[i.id])}° 🌡️**`:c.unit==="°F"?`${i.l} ${val(v[i.id])}°`:`${i.l} x ${val(v[i.id])}`);if(tp&&val(v[tp.id]))t.unshift(`**${val(v[tp.id])}°F${isHot(v[tp.id],tp)?" 🌡️":""}**`);
     if(t.length)N.push([c.h==="Temps"?"Temps":"Walk-in",t.join(" · ")])});
   S.cards.forEach(c=>{if(!/dusting/i.test(c.h))return;const xs=c.items.filter(i=>i.t==="x"&&val(v[i.id]));if(xs.length)N.push(["Also dusted",xs.map(i=>val(v[i.id])).join(" · ")])});
   let notes="";S.cards.forEach(c=>{if(c.kind==="notes")notes=val(v[c.id])});
   const level=red?"red":minor?"yellow":"green";
-  let head=[no.length&&no.length+" task"+(no.length>1?"s":""),hot.length&&hot.length+" hot temp"+(hot.length>1?"s":"")].filter(Boolean).join(" · ");
-  if(!head)head=level==="green"?"all clear":nskip?nskip+" skipped":"heads up";
+  const nf=no.length+hot.length+flag.length;
+  const head=nf?`${nf} item${nf>1?"s":""} flagged`:nskip?`${nskip} item${nskip>1?"s":""} skipped`:"all clear";
   const short=sheet==="day"?"Day shift":"Closing";
   return{level,title:`${{red:"🚨",yellow:"⚠️",green:"✅"}[level]} ${short} · ${head}`,
     sub:[day,tm,st.who||"Shift lead",yes+" done",nskip&&nskip+" skipped"].filter(Boolean).join(" · "),
-    sections:[["🌡️ Too warm",hot],["❌ Not done",no],["⏭️ Skipped",skip],["🔧 Heads up",flag]].filter(x=>x[1].length),N,notes};
+    sections:[["🌡️ Too warm",hot],["🚩 Flagged items",no],["⏭️ Skipped",skip],["🔧 Heads up",flag]].filter(x=>x[1].length),N,notes};
 }
 function report(){const R=summary(),L=[`## ${R.title}`,`-# ${R.sub}`];
   R.sections.forEach(([h,l])=>L.push(`### ${h}`,...l));
@@ -270,7 +274,7 @@ function fullText(){
     if(c.kind==="nums")c.items.forEach(it=>L.push(`  ${it.l}: ${val(v[it.id])?val(v[it.id])+(isTemp(c,it)||c.unit==="°F"?"°F":""):"(skipped)"}${isTemp(c,it)&&isHot(v[it.id],it)?"  ⚠ TOO WARM":""}`));
     else if(c.kind==="chores")L.push(`  Chore board photo: ${photo()?"attached":"none"}`);
     else if(c.kind==="notes"||c.kind==="broken")L.push("  "+(val(v[c.id])||"none"));
-    else{if(c.blends){const bn=i=>v[c.id+"_b"+i]==="__other"?val(v[c.id+"_o"+i]):val(v[c.id+"_b"+i]);const b=[0,1,2,3,4].filter(i=>bn(i));L.push(`  ${c.blends}: ${b.map(i=>`${bn(i)} ×${val(v[c.id+"_a"+i])||"?"}`).join(", ")||"none"}`)}
+    else{if(c.blends){const bn=i=>v[c.id+"_b"+i]==="__other"?val(v[c.id+"_o"+i]):val(v[c.id+"_b"+i]);const b=[0,1,2,3,4].filter(i=>bn(i));L.push(`  ${c.blends}: ${b.map(i=>`${bn(i)} x ${val(v[c.id+"_a"+i])||"?"} lb`).join(", ")||"none"}`)}
       c.items.forEach(it=>{if(it.t==="#"){if(it.l)L.push("  "+it.l.replace(/<[^>]+>/g,""));return}
         if(it.t==="n")L.push(`  ${it.l}: ${val(v[it.id])||"(skipped)"}`);else if(it.t==="x"){if(val(v[it.id])||it.l)L.push(`  ${it.l||"Other"}: ${val(v[it.id])||"—"}`)}else L.push("  "+mark(it))})}
     L.push("")});
