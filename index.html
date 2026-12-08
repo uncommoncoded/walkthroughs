@@ -115,6 +115,8 @@ textarea{min-height:96px;resize:vertical;margin-top:8px}
 <script>
 /* PASTE YOUR DISCORD WEBHOOK URL BETWEEN THE QUOTES (Discord: channel settings → Integrations → Webhooks → Copy Webhook URL) */
 const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1579940715440373902/SkVYX5dKsUeKmCD0WDrMNGybDbXu3_SUj46NXJ62Ia6vYza2KDaJeOjk_L523rfGlTc6";
+/* OPTIONAL: to post inside a thread, paste the thread ID between the quotes (Discord: right-click the thread → Copy Thread ID). The webhook must belong to the thread's channel. */
+const DISCORD_THREAD_ID = "";
 </script>
 <script>
 {
@@ -244,13 +246,13 @@ function summary(){
   S.cards.forEach(c=>c.items&&c.items.forEach(i=>{if(i.t==="q"&&v[i.id]==="yes"){flag.push(`- **${nm(i.l)}** — ${val(v[i.id+"_where"])||"_location not given_"}`);minor=true}}));
   S.cards.forEach(c=>{if(c.kind==="chores"&&!photo()){flag.push("- **No chore board photo**");minor=true}});
   S.cards.forEach(c=>{if(!c.blends)return;
-    const bn=i=>v[c.id+"_b"+i]==="__other"?val(v[c.id+"_o"+i]):val(v[c.id+"_b"+i]);const b=[0,1,2,3,4].filter(i=>bn(i)).map(i=>`${bn(i)} x ${val(v[c.id+"_a"+i])||"?"} lb`);N.push(["I made...",b.join(" · ")||"none"]);
+    const bn=i=>v[c.id+"_b"+i]==="__other"?val(v[c.id+"_o"+i]):val(v[c.id+"_b"+i]);const b=[0,1,2,3,4].filter(i=>bn(i)).map(i=>`${bn(i)} x ${val(v[c.id+"_a"+i])||"?"} lb`);N.push(["I made:",b.join(" · ")||"none"]);
     const n=c.items.filter(i=>i.t==="n"&&val(v[i.id])).map(i=>`${i.l.replace("Bags of ","").replace(" (#)","")} x ${val(v[i.id])}`);if(n.length)N.push(["Current stock:",n.join(" · ")]);
-    const cb=c.items.filter(i=>i.t==="o"&&v[i.id]).map(i=>`${/harvest/i.test(i.l)?"Harvested":"Made"}: ${v[i.id]}`);if(cb.length)N.push(["Cold brew",cb.join(" · ")])});
+    const cb=c.items.filter(i=>i.t==="o"&&v[i.id]==="yes").map(i=>/harvest/i.test(i.l)?"Harvested ✅":"Made ✅");if(cb.length)N.push(["Cold brew:",cb.join(" · ")])});
   S.cards.forEach(c=>{if(c.kind!=="nums")return;const tp=c.items.find(i=>i.l==="Walk-in temp");
     const t=c.items.filter(i=>i!==tp&&val(v[i.id])).map(i=>isTemp(c,i)&&isHot(v[i.id],i)?`**${i.l} ${T(v[i.id])}° 🌡️**`:c.unit==="°F"?`${i.l} ${T(v[i.id])}°`:`${i.l} x ${val(v[i.id])}`);if(tp&&val(v[tp.id]))t.unshift(`**${T(v[tp.id])}°F${isHot(v[tp.id],tp)?" 🌡️":""}**`);
-    if(t.length)N.push([c.h==="Temps"?"Temps":"Walk-in",t.join(" · ")])});
-  S.cards.forEach(c=>{if(!/dusting/i.test(c.h))return;const xs=c.items.filter(i=>i.t==="x"&&val(v[i.id]));if(xs.length)N.push(["Also dusted",xs.map(i=>val(v[i.id])).join(" · ")])});
+    if(t.length)N.push([c.h==="Temps"?"Temps:":"Walk-in:",t.join(" · ")])});
+  S.cards.forEach(c=>{if(!/dusting/i.test(c.h))return;const xs=c.items.filter(i=>i.t==="x"&&val(v[i.id]));if(xs.length)N.push(["Also dusted:",xs.map(i=>val(v[i.id])).join(" · ")])});
   let notes="";S.cards.forEach(c=>{if(c.kind==="notes")notes=String(v[c.id]??"").trim().split(/\n+/).map(md).join("\n")});
   const level=red?"red":minor?"yellow":"green";
   const nf=no.length+hot.length+flag.length;
@@ -258,23 +260,23 @@ function summary(){
   const short=sheet==="day"?"Day shift walkthrough":"Closing walkthrough";
   return{level,title:`${{red:"🚨",yellow:"⚠️",green:"✅"}[level]} ${short} · ${head}`,
     sub:[day,tm,md(st.who)||"Shift lead",yes+" done",nskip&&nskip+" skipped"].filter(Boolean).join(" · "),
-    who:`**${md(st.who)||"No name"}** · ${[day,tm].filter(Boolean).join(" · ")}`,count:[yes+" done",nskip&&nskip+" skipped"].filter(Boolean).join(" · "),
-    sections:[["🌡️ Too warm",hot],["🚩 Flagged/not done",no],["⏭️ Skipped",skip],["🔧 Heads up",flag]].filter(x=>x[1].length),N,notes};
+    who:`**${md(st.who)||"No name"}** · ${[day,tm].filter(Boolean).join(" · ")}`,count:(()=>{const tot=S.cards.reduce((a,c)=>a+scored(c).length,0);return yes>=tot?"All items completed":`${yes} of ${tot} items completed`})(),
+    sections:[["🌡️ Too warm:",hot],["🚩 Flagged/not done:",no],["⏭️ Skipped:",skip],["🔧 Heads up:",flag]].filter(x=>x[1].length),N,notes};
 }
 function report(){const R=summary(),L=[`## ${R.title}`,R.who,`-# ${R.count}`];
   R.sections.forEach(([h,l])=>L.push(`### ${h}`,...l));
-  if(R.N.length)L.push("### Today's numbers",...R.N.map(([k,x])=>`**${k}** ${x}`));
+  if(R.N.length)L.push("### Today's numbers:",...R.N.map(([k,x])=>`**${k}** ${x}`));
   if(photo())L.push("","📷 Chore board photo below");
-  if(R.notes)L.push("### 📝 Notes",R.notes);
+  if(R.notes)L.push("### 📝 Notes:",R.notes);
   return L.join("\n")}
 const cut=(t,n)=>t.length>n?t.slice(0,n-1)+"…":t;
 function embed(fileName){const R=summary(),E={title:cut(R.title,256),color:{red:0xDA373C,yellow:0xF0B232,green:0x3BA55C}[R.level],
   description:cut([R.who,`-# ${R.count}`,...R.sections.flatMap(([h,l])=>["",`**${h}**`,...l])].join("\n"),4000),
   fields:R.N.map(([k,x])=>({name:k,value:cut(x,1024),inline:!/walk-in|temps|dusted/i.test(k)})),footer:{text:"Full walkthrough attached"},timestamp:new Date().toISOString()};
-  if(R.notes)E.fields.push({name:"📝 Notes",value:R.notes.length>1000?R.notes.slice(0,960)+"… (full notes in the file)":R.notes,inline:false});
+  if(R.notes)E.fields.push({name:"📝 Notes:",value:R.notes.length>1000?R.notes.slice(0,960)+"… (full notes in the file)":R.notes,inline:false});
   if(photo())E.image={url:"attachment://"+fileName};
   const size=()=>E.title.length+E.description.length+E.footer.text.length+E.fields.reduce((a,f)=>a+f.name.length+f.value.length,0);
-  const nf=E.fields.find(f=>f.name==="📝 Notes");if(nf&&size()>5900)nf.value=cut(nf.value,Math.max(60,nf.value.length-(size()-5900)))+" (full notes in the file)";
+  const nf=E.fields.find(f=>f.name==="📝 Notes:");if(nf&&size()>5900)nf.value=cut(nf.value,Math.max(60,nf.value.length-(size()-5900)))+" (full notes in the file)";
   if(size()>5900)E.description=cut(E.description,E.description.length-(size()-5900));
   return E}
 function fullText(){
@@ -310,7 +312,8 @@ $("send").onclick=async()=>{const b=$("send");
     fd.append("payload_json",JSON.stringify({embeds:[embed(img)],allowed_mentions:{parse:[]}}));
     fd.append("files[0]",new Blob([fullText()],{type:"text/plain"}),base+".txt");
     if(photo())fd.append("files[1]",toBlob(photo()),img);
-    const r=await fetch(DISCORD_WEBHOOK,{method:"POST",body:fd});if(!r.ok)throw new Error(r.status);
+    const url=DISCORD_WEBHOOK+(DISCORD_THREAD_ID?(DISCORD_WEBHOOK.includes("?")?"&":"?")+"thread_id="+encodeURIComponent(DISCORD_THREAD_ID):"");
+    const r=await fetch(url,{method:"POST",body:fd});if(!r.ok)throw new Error(r.status);
     $("note").textContent="Sent to #shift-leaders at "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+".";$("out").hidden=true;st.sentAt=Date.now();save();disarmSend()}
   catch(e){$("note").textContent="Couldn't send to Discord. Use Copy report and paste it in #shift-leaders instead."}
   b.disabled=false};
