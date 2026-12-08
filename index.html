@@ -70,7 +70,7 @@ button.pri{background:var(--ink);color:var(--bg)}
 .sub+.row{border-top:0}
 .row .l{font-weight:600;line-height:1.25}
 .yn{display:flex;gap:6px}
-.yn button{min-width:56px;padding:6px 10px;border-color:var(--line);font:800 22px/1 Barlow;color:var(--mute)}
+.yn button{min-width:56px;padding:6px 10px;border-color:var(--line);font:800 22px/1 Barlow;color:var(--mute)}.yn button[data-v=y]{color:var(--ok)}.yn button[data-v=n]{color:var(--red)}
 .yn.q button{font:700 16px Barlow}.yn.q button.on[data-v=yes]{background:var(--ink);border-color:var(--ink);color:var(--card)}.yn.q button.on[data-v=no]{background:var(--ok);border-color:var(--ok);color:var(--card)}
 .why{grid-column:1/-1;display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--red)}.why input{color:var(--ink)}
 .yn button.on[data-v=y],.yn button.on[data-v=t]{background:var(--ok);border-color:var(--ok);color:var(--card)}
@@ -98,22 +98,23 @@ textarea{min-height:96px;resize:vertical;margin-top:8px}
 .rep .wrap{display:grid;gap:10px;max-width:760px}
 .rep h2{font-size:30px;font-weight:800}
 .acts{display:flex;gap:10px;flex-wrap:wrap}
+.lnk{border:0;background:none;padding:8px 4px;font-weight:600;font-size:15px;text-decoration:underline;color:var(--mute)}
 #out{font:13px/1.4 ui-monospace,Menlo,monospace;min-height:200px}
 .note{font-size:14px;color:var(--mute);min-height:1.4em;margin:0}
 .miss{background:color-mix(in srgb,var(--red) 10%,var(--card));border-left:4px solid var(--red);padding:10px 12px;border-radius:6px;font-size:15px}
 </style>
 <section class="band rep" aria-labelledby="h-rep"><div class="wrap">
   <h2 id="h-rep">Send to #shift-leaders</h2>
-  <p class="hint" id="rhint">This replaces the photo of the front and back. Copy the report, then paste it in #shift-leaders on Discord.</p>
+  <p class="hint" id="rhint">Copy the report, then paste it in #shift-leaders on Discord.</p>
   <div id="missing"></div>
+  <p class="note" id="note" role="status" style="font-weight:600;color:var(--ink)"></p>
   <div class="acts"><button class="pri" id="send" hidden>Send to #shift-leaders</button><button class="pri" id="copy">Copy report</button><button id="clear">Clear this sheet</button></div>
-  <p class="note" id="note" role="status"></p>
   <textarea id="out" readonly hidden aria-label="Report text"></textarea>
 </div></section>
 
 <script>
 /* PASTE YOUR DISCORD WEBHOOK URL BETWEEN THE QUOTES (Discord: channel settings → Integrations → Webhooks → Copy Webhook URL) */
-const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1579940715440373902/SkVYX5dKsUeKmCD0WDrMNGybDbXu3_SUj46NXJ62Ia6vYza2KDaJeOjk_L523rfGlTc6";
+const DISCORD_WEBHOOK = "";
 </script>
 <script>
 {
@@ -153,11 +154,13 @@ Object.entries(SHEETS).forEach(([s,S])=>S.cards.forEach((c,ci)=>{c.id=s+ci;if(c.
 
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const now=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
-let sheet=location.hash==="#closing"?"closing":"day",st={};
-const load=()=>{st=ls.get("walk."+sheet,{});if(!st.day&&st.date){st.day=st.date;delete st.date;delete st.time}if(st.day!==today())st={day:today(),who:ls.get("walk.who","")}; if(!st.v)st.v={};for(const k in st.v){const x=st.v[k];if(x===true||x==="t")st.v[k]="y";else if(x==="f")st.v[k]="n";else if(x===false)st.v[k]=""}};
-const save=()=>ls.set("walk."+sheet,st);
-let PH={};const photo=()=>{if(PH[sheet]===undefined){const p=ls.get("walk.photo."+sheet,null);PH[sheet]=p&&p.day===today()?p.url:""}return PH[sheet]};
-const setPhoto=url=>{PH[sheet]=url;try{localStorage.setItem("walk.photo."+sheet,JSON.stringify({day:today(),url}))}catch(e){}};
+/* With no #day or #closing in the link, the page opens on Closing from 5 PM until 4 AM, and on Day shift otherwise. */
+const byClock=()=>{const h=new Date().getHours();return h>=17||h<4?"closing":"day"};
+let sheet=location.hash==="#closing"?"closing":location.hash==="#day"?"day":byClock(),st={};
+const load=()=>{st=ls.get("walk."+sheet,{});if(!st.day&&st.date){st.day=st.date;delete st.date;delete st.time}if(st.day!==today()&&!(st.ts&&Date.now()-st.ts<4*3600e3))st={day:today(),who:ls.get("walk.who","")}; if(!st.v)st.v={};for(const k in st.v){const x=st.v[k];if(x===true||x==="t")st.v[k]="y";else if(x==="f")st.v[k]="n";else if(x===false)st.v[k]=""}};
+const save=()=>{st.ts=Date.now();ls.set("walk."+sheet,st)};
+let PH={};const photo=()=>{if(PH[sheet]===undefined){const p=ls.get("walk.photo."+sheet,null);PH[sheet]=p&&(p.day===today()||(p.ts&&Date.now()-p.ts<20*3600e3&&st.day===p.day))?p.url:""}return PH[sheet]};
+const setPhoto=url=>{PH[sheet]=url;try{localStorage.setItem("walk.photo."+sheet,JSON.stringify({day:st.day||today(),ts:Date.now(),url}))}catch(e){}};
 const shrink=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,2400/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);const g=cv.getContext("2d");g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";g.drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);ok(cv.toDataURL("image/jpeg",.9))};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u});
 const toBlob=d=>{const [h,b]=d.split(","),bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(";")[0]})};
 
@@ -171,7 +174,7 @@ function hotMsg(c){const h=c.items.filter(it=>isTemp(c,it)&&isHot(st.v[it.id],it
 const BLENDS=["House","Espresso","Decaf espresso","Seasonal","Black iced tea","Green citrus mint","Lavender chamomile"];
 function cardHTML(c){
   const v=st.v;let h=`<section class="card" aria-labelledby="h-${c.id}"><h2 id="h-${c.id}">${esc(c.h)}<small id="c-${c.id}"></small></h2>`;
-  if(c.kind==="nums")return h+`<div class="nums">${c.items.map(it=>`<label>${esc(it.l)}<input class="f${isTemp(c,it)&&isHot(v[it.id],it)?" hot":""}"${isTemp(c,it)?" data-temp":""} inputmode="decimal" data-id="${it.id}" value="${esc(v[it.id]??"")}" placeholder="${it.l==="Walk-in temp"||c.unit==="°F"?"°F":"#"}"></label>`).join("")}</div><div class="hotmsg" id="hm-${c.id}" role="alert">${hotMsg(c)}</div></section>`;
+  if(c.kind==="nums")return h+`<div class="nums">${c.items.map(it=>`<label>${esc(it.l)}<input class="f${isTemp(c,it)&&isHot(v[it.id],it)?" hot":""}"${isTemp(c,it)?" data-temp":""} inputmode="${/smoothie/i.test(it.l)?"text":"decimal"}" data-id="${it.id}" value="${esc(v[it.id]??"")}" placeholder="${it.l==="Walk-in temp"||c.unit==="°F"?"°F":"#"}"></label>`).join("")}</div><div class="hotmsg" id="hm-${c.id}" role="alert">${hotMsg(c)}</div></section>`;
   if(c.kind==="chores"){const ph=photo();return h+`<p class="hint">Take a photo of the chore board.</p><div class="photo">${ph?`<img src="${ph}" alt="Chore board photo">`:""}<div class="acts"><label class="pri">${ph?"Retake photo":"Take a photo of the chore board"}<input type="file" accept="image/*" capture="environment" data-photo="${c.id}"></label>${ph?`<button data-rmphoto="${c.id}">Remove</button>`:""}</div><p class="hint" id="phn" role="status"></p></div></section>`}
   if(c.kind==="notes"||c.kind==="broken")return h+`<textarea class="f" data-id="${c.id}" aria-label="${esc(c.h)}" placeholder="${c.kind==="broken"?"What's broken, and where":"Anything the next lead or the manager should know"}">${esc(v[c.id]??"")}</textarea></section>`;
   if(c.blends)h+=`<div class="pairs"><span class="hd">${esc(c.blends)}</span><span class="hd">Lbs.</span>${Array.from({length:5},(_,i)=>{const b=v[c.id+"_b"+i]??"",oth=b==="__other"||(b&&!BLENDS.includes(b)),ot=b==="__other"?(v[c.id+"_o"+i]??""):oth?b:"";
@@ -213,15 +216,18 @@ $("grid").addEventListener("change",async e=>{const id=e.target.dataset.photo,f=
 $("grid").addEventListener("click",e=>{if(e.target.dataset.rmphoto===undefined)return;setPhoto("");render()});
 $("grid").addEventListener("input",e=>{const id=e.target.dataset.id;if(!id)return;st.v[id]=e.target.value;if(e.target.dataset.temp!==undefined){e.target.classList.toggle("hot",isHot(e.target.value,ITEM[id]));const cd=e.target.closest(".card"),C=SHEETS[sheet].cards.find(x=>"h-"+x.id===cd.getAttribute("aria-labelledby")),m=$("hm-"+C.id),nh=hotMsg(C);if(m.innerHTML!==nh)m.innerHTML=nh}if(e.target.dataset.blend){const o=document.querySelector(`[data-id="${e.target.dataset.blend}"]`);o.hidden=e.target.value!=="__other";if(!o.hidden){st.v[e.target.dataset.blend]=o.value;o.focus()}}save();progress()});
 ["who","date","time"].forEach(k=>$(k).addEventListener("input",()=>{st[k]=$(k).value;if(k==="who")ls.set("walk.who",st.who);else st["ed_"+k]=!!st[k];save()}));
-const go=s=>{if(s===sheet)return;sheet=s;try{history.replaceState(null,"","#"+s)}catch(e){location.hash=s}load();render()};
+const go=s=>{if(s===sheet)return;sheet=s;try{history.replaceState(null,"","#"+s)}catch(e){location.hash=s}load();render();disarmSend()};
 $("b-day").onclick=()=>go("day");$("b-closing").onclick=()=>go("closing");
-window.addEventListener("hashchange",()=>go(location.hash==="#closing"?"closing":"day"));
+window.addEventListener("hashchange",()=>go(location.hash==="#closing"?"closing":location.hash==="#day"?"day":byClock()));
 
 /* Line colour: red = something important (temp too warm, broken equipment, Office & cash or Appliances OFF item marked ✗);
    yellow = something minor (any other ✗, skipped items, burnt-out lights, no chore board photo); green = all good. */
 const IMPORTANT=/office|appliances/i;
+const md=x=>String(x??"").trim().replace(/([\\*_~`|>#\[\]])/g,"\\$1").replace(/\n+/g," / ");
+const unmd=x=>String(x).replace(/\\([\\*_~`|>#\[\]])/g,"$1");
+const T=x=>{const n=parseFloat(String(x).replace(/[^\d.\-]/g,""));return isFinite(n)?String(n):md(x)};
 function summary(){
-  const S=SHEETS[sheet],v=st.v,d=new Date((st.date||today())+"T12:00"),val=x=>String(x??"").trim();
+  const S=SHEETS[sheet],v=st.v,d=new Date((st.date||today())+"T12:00"),val=md;
   const day=isNaN(d)?st.date:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate();
   const tm=st.time?(()=>{let[h,m]=st.time.split(":").map(Number);const ap=h>=12?"PM":"AM";h=h%12||12;return`${h}:${String(m).padStart(2,"0")} ${ap}`})():"";
   const nm=x=>x.replace(/\?$/,"").replace(" (#)","");
@@ -232,7 +238,7 @@ function summary(){
       if(it.t!=="p")g.all++;
       if(!isDone(it)){if(it.t!=="p")g.sk.push(it.l)}else if(v[it.id]==="n"){no.push(`❌ **${nm(it.l)}** — ${val(v[it.id+"_why"])||"_no reason given_"}`);if(IMPORTANT.test(c.h))red=true;else minor=true}else yes++});
     G.forEach(g=>{if(!g.sk.length)return;nskip+=g.sk.length;minor=true;skip.push(`- **${g.n}** — ${g.sk.length===g.all&&g.all>1?"all "+g.all:g.sk.map(nm).join(", ")}`)})});
-  S.cards.forEach(c=>c.kind==="nums"&&c.items.forEach(it=>{if(isTemp(c,it)&&isHot(v[it.id],it)){hot.push(`- **${it.l}** — ${val(v[it.id])}°F (should be below ${LIMIT(it)}°)`);red=true}}));
+  S.cards.forEach(c=>c.kind==="nums"&&c.items.forEach(it=>{if(isTemp(c,it)&&isHot(v[it.id],it)){hot.push(`- **${it.l}** — ${T(v[it.id])}°F (should be below ${LIMIT(it)}°)`);red=true}}));
   S.cards.forEach(c=>{if(c.kind==="broken"&&val(v[c.id])){flag.push(`- **Broken equipment** — ${val(v[c.id])}`);red=true}});
   S.cards.forEach(c=>c.items&&c.items.forEach(i=>{if(i.t==="q"&&v[i.id]==="yes"){flag.push(`- **${nm(i.l)}** — ${val(v[i.id+"_where"])||"_location not given_"}`);minor=true}}));
   S.cards.forEach(c=>{if(c.kind==="chores"&&!photo()){flag.push("- **No chore board photo**");minor=true}});
@@ -241,17 +247,17 @@ function summary(){
     const n=c.items.filter(i=>i.t==="n"&&val(v[i.id])).map(i=>`${i.l.replace("Bags of ","").replace(" (#)","")} x ${val(v[i.id])}`);if(n.length)N.push(["Current stock:",n.join(" · ")]);
     const cb=c.items.filter(i=>/cold brew/i.test(i.l)&&v[i.id]).map(i=>`${/harvest/i.test(i.l)?"harvested":"made"} ${v[i.id]==="y"?"✅":"❌"}`);if(cb.length)N.push(["Cold brew",cb.join(" ")])});
   S.cards.forEach(c=>{if(c.kind!=="nums")return;const tp=c.items.find(i=>i.l==="Walk-in temp");
-    const t=c.items.filter(i=>i!==tp&&val(v[i.id])).map(i=>isTemp(c,i)&&isHot(v[i.id],i)?`**${i.l} ${val(v[i.id])}° 🌡️**`:c.unit==="°F"?`${i.l} ${val(v[i.id])}°`:`${i.l} x ${val(v[i.id])}`);if(tp&&val(v[tp.id]))t.unshift(`**${val(v[tp.id])}°F${isHot(v[tp.id],tp)?" 🌡️":""}**`);
+    const t=c.items.filter(i=>i!==tp&&val(v[i.id])).map(i=>isTemp(c,i)&&isHot(v[i.id],i)?`**${i.l} ${T(v[i.id])}° 🌡️**`:c.unit==="°F"?`${i.l} ${T(v[i.id])}°`:`${i.l} x ${val(v[i.id])}`);if(tp&&val(v[tp.id]))t.unshift(`**${T(v[tp.id])}°F${isHot(v[tp.id],tp)?" 🌡️":""}**`);
     if(t.length)N.push([c.h==="Temps"?"Temps":"Walk-in",t.join(" · ")])});
   S.cards.forEach(c=>{if(!/dusting/i.test(c.h))return;const xs=c.items.filter(i=>i.t==="x"&&val(v[i.id]));if(xs.length)N.push(["Also dusted",xs.map(i=>val(v[i.id])).join(" · ")])});
-  let notes="";S.cards.forEach(c=>{if(c.kind==="notes")notes=val(v[c.id])});
+  let notes="";S.cards.forEach(c=>{if(c.kind==="notes")notes=String(v[c.id]??"").trim().split(/\n+/).map(md).join("\n")});
   const level=red?"red":minor?"yellow":"green";
   const nf=no.length+hot.length+flag.length;
   const head=nf?`${nf} item${nf>1?"s":""} flagged`:nskip?`${nskip} item${nskip>1?"s":""} skipped`:"all clear";
   const short=sheet==="day"?"Day shift":"Closing";
   return{level,title:`${{red:"🚨",yellow:"⚠️",green:"✅"}[level]} ${short} · ${head}`,
-    sub:[day,tm,st.who||"Shift lead",yes+" done",nskip&&nskip+" skipped"].filter(Boolean).join(" · "),
-    sections:[["🌡️ Too warm",hot],["🚩 Flagged items",no],["⏭️ Skipped",skip],["🔧 Heads up",flag]].filter(x=>x[1].length),N,notes};
+    sub:[day,tm,md(st.who)||"Shift lead",yes+" done",nskip&&nskip+" skipped"].filter(Boolean).join(" · "),
+    sections:[["🌡️ Too warm",hot],["🚩 Flagged/not done",no],["⏭️ Skipped",skip],["🔧 Heads up",flag]].filter(x=>x[1].length),N,notes};
 }
 function report(){const R=summary(),L=[`## ${R.title}`,`-# ${R.sub}`];
   R.sections.forEach(([h,l])=>L.push(`### ${h}`,...l));
@@ -262,12 +268,15 @@ function report(){const R=summary(),L=[`## ${R.title}`,`-# ${R.sub}`];
 const cut=(t,n)=>t.length>n?t.slice(0,n-1)+"…":t;
 function embed(fileName){const R=summary(),E={title:cut(R.title,256),color:{red:0xDA373C,yellow:0xF0B232,green:0x3BA55C}[R.level],
   description:cut([`-# ${R.sub}`,...R.sections.flatMap(([h,l])=>["",`**${h}**`,...l])].join("\n"),4000),
-  fields:R.N.map(([k,x])=>({name:k,value:cut(x,1024),inline:!/walk-in|temps|dusted/i.test(k)})),footer:{text:"Full walkthrough attached below ↓"},timestamp:new Date().toISOString()};
-  if(R.notes)E.fields.push({name:"📝 Notes",value:cut(R.notes,1024),inline:false});
+  fields:R.N.map(([k,x])=>({name:k,value:cut(x,1024),inline:!/walk-in|temps|dusted/i.test(k)})),footer:{text:"Full walkthrough attached"},timestamp:new Date().toISOString()};
+  if(R.notes)E.fields.push({name:"📝 Notes",value:R.notes.length>1000?R.notes.slice(0,960)+"… (full notes in the file)":R.notes,inline:false});
   if(photo())E.image={url:"attachment://"+fileName};
+  const size=()=>E.title.length+E.description.length+E.footer.text.length+E.fields.reduce((a,f)=>a+f.name.length+f.value.length,0);
+  const nf=E.fields.find(f=>f.name==="📝 Notes");if(nf&&size()>5900)nf.value=cut(nf.value,Math.max(60,nf.value.length-(size()-5900)))+" (full notes in the file)";
+  if(size()>5900)E.description=cut(E.description,E.description.length-(size()-5900));
   return E}
 function fullText(){
-  const S=SHEETS[sheet],v=st.v,val=x=>String(x??"").trim(),R=summary(),L=[S.title.toUpperCase(),R.sub,""];
+  const S=SHEETS[sheet],v=st.v,val=x=>String(x??"").trim(),R=summary(),L=[S.title.toUpperCase(),unmd(R.sub),""];
   const mark=it=>{const x=v[it.id];if(it.t==="q")return x==="yes"?`! ${it.l} Yes — ${val(v[it.id+"_where"])||"location not given"}`:x==="no"?`✓ ${it.l} No`:`– ${it.l} (skipped)`;
     return x==="y"?`✓ ${it.l}`:x==="n"?`✗ ${it.l} — ${val(v[it.id+"_why"])||"no reason given"}`:`– ${it.l} (skipped)`};
   S.cards.forEach(c=>{L.push(c.h.toUpperCase());
@@ -275,29 +284,39 @@ function fullText(){
     else if(c.kind==="chores")L.push(`  Chore board photo: ${photo()?"attached":"none"}`);
     else if(c.kind==="notes"||c.kind==="broken")L.push("  "+(val(v[c.id])||"none"));
     else{if(c.blends){const bn=i=>v[c.id+"_b"+i]==="__other"?val(v[c.id+"_o"+i]):val(v[c.id+"_b"+i]);const b=[0,1,2,3,4].filter(i=>bn(i));L.push(`  ${c.blends}: ${b.map(i=>`${bn(i)} x ${val(v[c.id+"_a"+i])||"?"} lb`).join(", ")||"none"}`)}
-      c.items.forEach(it=>{if(it.t==="#"){if(it.l)L.push("  "+it.l.replace(/<[^>]+>/g,""));return}
-        if(it.t==="n")L.push(`  ${it.l}: ${val(v[it.id])||"(skipped)"}`);else if(it.t==="x"){if(val(v[it.id])||it.l)L.push(`  ${it.l||"Other"}: ${val(v[it.id])||"—"}`)}else L.push("  "+mark(it))})}
+      let pad="  ";c.items.forEach(it=>{if(it.t==="#"){if(it.l){L.push("  "+it.l.replace(/<[^>]+>/g,""));pad="      "}else pad="  ";return}
+        if(it.t==="n")L.push(`${pad}${it.l}: ${val(v[it.id])||"(skipped)"}`);else if(it.t==="x"){if(val(v[it.id]))L.push(`${pad}${it.l||"Other"}: ${val(v[it.id])}`)}else L.push(pad+mark(it))})}
     L.push("")});
   return L.join("\n")}
 const stamp=()=>{if(!st.ed_date)st.date=today();if(!st.ed_time)st.time=now();$("date").value=st.date;$("time").value=st.time;save()};
 $("copy").onclick=async()=>{stamp();const t=report(),box=$("out");
   try{await navigator.clipboard.writeText(t);box.hidden=true;$("note").textContent="Report copied. Paste it in #shift-leaders on Discord."+(photo()?" Post the chore board photo there too.":"")}
   catch(e){box.hidden=false;box.value=t;box.focus();box.select();$("note").textContent="Copy was blocked. The report is in the box below: select it all and copy."}};
-if(DISCORD_WEBHOOK){$("send").hidden=false;$("copy").classList.remove("pri");$("rhint").textContent="This replaces the photo of the front and back. Tap Send when you're done and it posts to #shift-leaders."}
-$("send").onclick=async()=>{const b=$("send");b.disabled=true;stamp();$("note").textContent="Sending…";
+if(DISCORD_WEBHOOK){$("send").hidden=false;$("copy").classList.remove("pri");$("copy").classList.add("lnk");$("copy").textContent="Can't send? Copy the report instead";$("rhint").textContent="Tap Send when you're done. It posts to #shift-leaders with the full walkthrough attached."}
+let sendArm=false,sendT=0;
+const disarmSend=()=>{sendArm=false;clearTimeout(sendT);$("send").textContent=st.sentAt?"Sent ✓ — send again":"Send to #shift-leaders"};
+function preflight(){const S=SHEETS[sheet],w=[];let skip=0,why=0;
+  S.cards.forEach(c=>scored(c).forEach(it=>{if(!isDone(it))skip++;else if(st.v[it.id]==="n"&&!String(st.v[it.id+"_why"]||"").trim())why++}));
+  if(st.sentAt)w.push(`This sheet was already sent at ${new Date(st.sentAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}. Sending again posts a second copy.`);
+  if(!String(st.who||"").trim())w.push("No name entered.");
+  if(skip||why)w.push("Check the warnings above.");
+  return w}
+$("send").onclick=async()=>{const b=$("send");
+  if(!sendArm){const w=preflight();if(w.length){sendArm=true;clearTimeout(sendT);sendT=setTimeout(disarmSend,15000);b.textContent="Send anyway";$("note").textContent=w.join(" ")+" Tap Send anyway to post it, or fix it first.";return}}
+  disarmSend();b.disabled=true;stamp();$("note").textContent="Sending…";
   try{const dt=st.date||today(),base=(sheet==="day"?"day-shift":"closing")+"-walkthrough-"+dt,img="chore-board-"+dt+".jpg",fd=new FormData();
     fd.append("payload_json",JSON.stringify({embeds:[embed(img)],allowed_mentions:{parse:[]}}));
     fd.append("files[0]",new Blob([fullText()],{type:"text/plain"}),base+".txt");
     if(photo())fd.append("files[1]",toBlob(photo()),img);
     const r=await fetch(DISCORD_WEBHOOK,{method:"POST",body:fd});if(!r.ok)throw new Error(r.status);
-    $("note").textContent="Sent to #shift-leaders at "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+".";$("out").hidden=true}
+    $("note").textContent="Sent to #shift-leaders at "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+".";$("out").hidden=true;st.sentAt=Date.now();save();disarmSend()}
   catch(e){$("note").textContent="Couldn't send to Discord. Use Copy report and paste it in #shift-leaders instead."}
   b.disabled=false};
 let armed=false,armT=0;
 function arm(on){armed=on;clearTimeout(armT);$("clear").textContent=on?"Tap again to clear everything":"Clear this sheet";$("clear").style.borderColor=on?"var(--red)":"";$("clear").style.color=on?"var(--red)":"";if(on)armT=setTimeout(()=>arm(false),4000)}
-$("clear").onclick=()=>{if(!armed)return arm(true);st={day:today(),who:st.who,v:{}};save();setPhoto("");render();$("note").textContent="Sheet cleared."};
+$("clear").onclick=()=>{if(!armed)return arm(true);st={day:today(),who:st.who,v:{}};save();setPhoto("");render();disarmSend();$("note").textContent="Sheet cleared."};
 
-load();render();
+load();render();if(DISCORD_WEBHOOK)disarmSend();
 }
 </script>
 </body>
