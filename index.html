@@ -42,6 +42,7 @@ button.pri{background:var(--ink);color:var(--bg)}
 .setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px 12px}
 .setup label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .setup input{background:color-mix(in srgb,var(--bg) 10%,transparent);border-color:color-mix(in srgb,var(--bg) 25%,transparent);color:var(--bg);height:44px;padding:6px 10px;-webkit-appearance:none;appearance:none;text-align:left}
+.setup input.bad{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}.werr{font-size:14px;font-weight:700;color:#ff8a80}.werr:empty{display:none}
 .prog{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
 .meter{height:12px;border-radius:6px;background:color-mix(in srgb,var(--bg) 15%,transparent);overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:var(--dot);transition:width .25s}
@@ -52,7 +53,7 @@ button.pri{background:var(--ink);color:var(--bg)}
   <div class="title"><div class="daydot" id="dot">DAY</div><h1 id="ttl">Day Shift Walkthrough</h1>
     <div class="seg" role="group" aria-label="Which walkthrough"><button id="b-day" data-s="day">Day shift</button><button id="b-closing" data-s="closing">Closing</button></div></div>
   <div class="setup">
-    <label>Shift lead<input id="who" placeholder="Name" autocomplete="name"></label>
+    <label>Shift lead <span style="font-weight:500;opacity:.75">· required</span><input id="who" placeholder="Your name" autocomplete="name" required aria-required="true"><span class="werr" id="werr" role="alert"></span></label>
     <label>Date <span style="font-weight:500;opacity:.75">· fills in when sent</span><input id="date" type="date"></label>
     <label>Time <span style="font-weight:500;opacity:.75">· fills in when sent</span><input id="time" type="time"></label>
   </div>
@@ -98,6 +99,11 @@ textarea{min-height:96px;resize:vertical;margin-top:8px}
 .rep .wrap{display:grid;gap:10px;max-width:760px}
 .rep h2{font-size:30px;font-weight:800}
 .acts{display:flex;gap:10px;flex-wrap:wrap}
+.ask{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px}.ask[hidden]{display:none}
+.askbox{position:relative;background:var(--card);color:var(--ink);border-radius:14px;padding:20px;max-width:460px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.askbox h2{font-size:28px;font-weight:800;margin:0 36px 8px 0}.askbox ul{margin:4px 0 12px;padding-left:20px}.askbox li{margin:3px 0}.askbox p{margin:8px 0 2px}
+.askx{position:absolute;top:10px;right:10px;border:0;background:none;font-size:20px;min-width:44px}
+.need{outline:3px solid var(--dot);outline-offset:3px;border-radius:8px}
 .lnk{border:0;background:none;padding:8px 4px;font-weight:600;font-size:15px;text-decoration:underline;color:var(--mute)}
 #out{font:13px/1.4 ui-monospace,Menlo,monospace;min-height:200px}
 .note{font-size:14px;color:var(--mute);min-height:1.4em;margin:0}
@@ -110,6 +116,13 @@ textarea{min-height:96px;resize:vertical;margin-top:8px}
   <p class="note" id="note" role="status" style="font-weight:600;color:var(--ink)"></p>
   <div class="acts"><button class="pri" id="send" hidden>Send to #shift-leaders</button><button class="pri" id="copy">Copy report</button><button id="clear">Clear this sheet</button></div>
   <textarea id="out" readonly hidden aria-label="Report text"></textarea>
+</div></section>
+<div id="ask" class="ask" hidden><div class="askbox" role="dialog" aria-modal="true" aria-labelledby="asktitle">
+  <button class="askx" id="askx" aria-label="Close">✕</button>
+  <h2 id="asktitle">Go back and finish?</h2><div id="askbody"></div>
+  <div class="acts"><button class="pri" id="askback">Go back to them</button><button id="askgo">Send anyway</button></div>
+</div></div>
+<section hidden><div>
 </div></section>
 
 <script>
@@ -213,12 +226,12 @@ function render(){
 $("grid").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(!b)return;const id=b.dataset.id,v=b.dataset.v;
   st.v[id]=st.v[id]===v?"":v;const row=b.closest(".row");row.outerHTML=rowHTML(ITEM[id]);
   const nr=document.querySelector(`[data-row="${id}"]`);if(nr.querySelector("input"))nr.querySelector("input").focus();else nr.querySelector(`button[data-v="${v}"]`).focus();
-  save();progress()});
+  document.querySelector(`[data-row="${id}"]`)?.classList.remove("need");save();progress()});
 $("grid").addEventListener("change",async e=>{const id=e.target.dataset.photo,f=e.target.files&&e.target.files[0];if(!id||!f)return;
   $("phn").textContent="Adding photo…";try{setPhoto(await shrink(f));render()}catch(err){$("phn").textContent="Couldn't read that photo. Try taking it again."}});
 $("grid").addEventListener("click",e=>{if(e.target.dataset.rmphoto===undefined)return;setPhoto("");render()});
-$("grid").addEventListener("input",e=>{const id=e.target.dataset.id;if(!id)return;st.v[id]=e.target.value;if(e.target.dataset.temp!==undefined){e.target.classList.toggle("hot",isHot(e.target.value,ITEM[id]));const cd=e.target.closest(".card"),C=SHEETS[sheet].cards.find(x=>"h-"+x.id===cd.getAttribute("aria-labelledby")),m=$("hm-"+C.id),nh=hotMsg(C);if(m.innerHTML!==nh)m.innerHTML=nh}if(e.target.dataset.blend){const o=document.querySelector(`[data-id="${e.target.dataset.blend}"]`);o.hidden=e.target.value!=="__other";if(!o.hidden){st.v[e.target.dataset.blend]=o.value;o.focus()}}save();progress()});
-["who","date","time"].forEach(k=>$(k).addEventListener("input",()=>{st[k]=$(k).value;if(k==="who")ls.set("walk.who",st.who);else st["ed_"+k]=!!st[k];save()}));
+$("grid").addEventListener("input",e=>{const id=e.target.dataset.id;if(!id)return;if(e.target.value.trim())e.target.closest(".need")?.classList.remove("need");st.v[id]=e.target.value;if(e.target.dataset.temp!==undefined){e.target.classList.toggle("hot",isHot(e.target.value,ITEM[id]));const cd=e.target.closest(".card"),C=SHEETS[sheet].cards.find(x=>"h-"+x.id===cd.getAttribute("aria-labelledby")),m=$("hm-"+C.id),nh=hotMsg(C);if(m.innerHTML!==nh)m.innerHTML=nh}if(e.target.dataset.blend){const o=document.querySelector(`[data-id="${e.target.dataset.blend}"]`);o.hidden=e.target.value!=="__other";if(!o.hidden){st.v[e.target.dataset.blend]=o.value;o.focus()}}save();progress()});
+["who","date","time"].forEach(k=>$(k).addEventListener("input",()=>{st[k]=$(k).value;if(k==="who"){ls.set("walk.who",st.who);if(st.who.trim()){$("who").classList.remove("bad");$("werr").textContent="";if($("note").textContent.startsWith("Enter your name"))$("note").textContent=""}}else st["ed_"+k]=!!st[k];save()}));
 const go=s=>{if(s===sheet)return;sheet=s;try{history.replaceState(null,"","#"+s)}catch(e){location.hash=s}load();render();disarmSend()};
 $("b-day").onclick=()=>go("day");$("b-closing").onclick=()=>go("closing");
 window.addEventListener("hashchange",()=>go(location.hash==="#closing"?"closing":location.hash==="#day"?"day":byClock()));
@@ -293,21 +306,38 @@ function fullText(){
     L.push("")});
   return L.join("\n")}
 const stamp=()=>{if(!st.ed_date)st.date=today();if(!st.ed_time)st.time=now();$("date").value=st.date;$("time").value=st.time;save()};
-$("copy").onclick=async()=>{stamp();const t=report(),box=$("out");
+const needName=()=>{if(String(st.who||"").trim())return false;const w=$("who");w.classList.add("bad");$("werr").textContent="Enter your name before sending.";$("note").textContent="Enter your name at the top first.";w.scrollIntoView({block:"center"});w.focus({preventScroll:true});return true};
+$("copy").onclick=()=>{if(needName())return;ask(doCopy,"copy")};
+async function doCopy(){stamp();const t=report(),box=$("out");
   try{await navigator.clipboard.writeText(t);box.hidden=true;$("note").textContent="Report copied. Paste it in #shift-leaders on Discord."+(photo()?" Post the chore board photo there too.":"")}
-  catch(e){box.hidden=false;box.value=t;box.focus();box.select();$("note").textContent="Copy was blocked. The report is in the box below: select it all and copy."}};
+  catch(e){box.hidden=false;box.value=t;box.focus();box.select();$("note").textContent="Copy was blocked. The report is in the box below: select it all and copy."}}
 if(DISCORD_WEBHOOK){$("send").hidden=false;$("copy").classList.remove("pri");$("copy").classList.add("lnk");$("copy").textContent="Can't send? Copy the report instead";$("rhint").textContent="Tap Send when you're done. It posts to #shift-leaders with the full walkthrough attached."}
-let sendArm=false,sendT=0;
-const disarmSend=()=>{sendArm=false;clearTimeout(sendT);$("send").textContent=st.sentAt?"Sent ✓ — send again":"Send to #shift-leaders"};
-function preflight(){const S=SHEETS[sheet],w=[];let skip=0,why=0;
-  S.cards.forEach(c=>scored(c).forEach(it=>{if(!isDone(it))skip++;else if(st.v[it.id]==="n"&&!String(st.v[it.id+"_why"]||"").trim())why++}));
-  if(st.sentAt)w.push(`This sheet was already sent at ${new Date(st.sentAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}. Sending again posts a second copy.`);
-  if(!String(st.who||"").trim())w.push("No name entered.");
-  if(skip||why)w.push("Check the warnings above.");
-  return w}
-$("send").onclick=async()=>{const b=$("send");
-  if(!sendArm){const w=preflight();if(w.length){sendArm=true;clearTimeout(sendT);sendT=setTimeout(disarmSend,15000);b.textContent="Send anyway";$("note").textContent=w.join(" ")+" Tap Send anyway to post it, or fix it first.";return}}
-  disarmSend();b.disabled=true;stamp();$("note").textContent="Sending…";
+const disarmSend=()=>{$("send").textContent=st.sentAt?"Sent ✓ — send again":"Send to #shift-leaders"};
+/* Before anything goes out: list skipped items and ✗ items with no reason, and offer to go back to them. */
+function issues(){const S=SHEETS[sheet],sk=[],why=[];
+  S.cards.forEach(c=>scored(c).forEach(it=>{if(!isDone(it))sk.push({c,it});else if(st.v[it.id]==="n"&&!String(st.v[it.id+"_why"]||"").trim())why.push({c,it})}));
+  return{sk,why}}
+const elFor=it=>it.t==="p"?document.querySelector("input[data-photo]")?.closest(".photo"):document.querySelector(`[data-row="${it.id}"]`)||document.querySelector(`[data-id="${it.id}"]`)?.closest("label,.row")||document.querySelector(`[data-id="${it.id}"]`);
+function goBack(list){document.querySelectorAll(".need").forEach(e=>e.classList.remove("need"));
+  list.forEach(({it})=>{const e=elFor(it);if(e)e.classList.add("need")});
+  const first=list[0]&&elFor(list[0].it);closeAsk();if(first){first.scrollIntoView({behavior:"smooth",block:"center"});const f=first.querySelector("button,input");if(f)setTimeout(()=>f.focus({preventScroll:true}),400)}}
+let askGo=null;
+function closeAsk(){$("ask").hidden=true;askGo=null}
+function ask(go,verb){const {sk,why}=issues(),sent=st.sentAt&&verb==="send";
+  if(!sk.length&&!why.length&&!sent)return go();
+  const grp=l=>{const m=new Map();l.forEach(({c,it})=>{let k=c.h.replace(/\*$/,"");if(c.items){let cur="";for(const x of c.items){if(x.t==="#")cur=(x.l||"").replace(/<[^>]+>/g,"").replace(/[,(].*$/,"").trim();if(x===it)break}if(cur)k=cur}m.set(k,[...(m.get(k)||[]),it.t==="p"?"Chore board photo":it.l])});return[...m].map(([k,v])=>`<li><b>${esc(k)}:</b> ${v.map(esc).join(", ")}</li>`).join("")};
+  let h="";
+  if(sent)h+=`<p>This sheet was already sent at ${new Date(st.sentAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}. Sending again posts a second copy.</p>`;
+  if(sk.length)h+=`<p><b>You skipped ${sk.length} item${sk.length>1?"s":""}:</b></p><ul>${grp(sk)}</ul>`;
+  if(why.length)h+=`<p><b>${why.length} marked ✗ with no reason:</b></p><ul>${grp(why)}</ul>`;
+  $("askbody").innerHTML=h;$("asktitle").textContent=sk.length||why.length?"Go back and finish?":"Send again?";
+  $("askback").hidden=!(sk.length||why.length);$("askgo").textContent=verb==="send"?"Send anyway":"Copy anyway";
+  askGo=go;$("askback").onclick=()=>goBack([...sk,...why]);$("ask").hidden=false;($("askback").hidden?$("askgo"):$("askback")).focus()}
+$("askgo").onclick=()=>{const g=askGo;closeAsk();if(g)g()};$("askx").onclick=closeAsk;
+$("ask").addEventListener("click",e=>{if(e.target.id==="ask")closeAsk()});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("ask").hidden)closeAsk()});
+$("send").onclick=()=>{if(needName())return;ask(doSend,"send")};
+async function doSend(){const b=$("send");
+  b.disabled=true;stamp();$("note").textContent="Sending…";
   try{const dt=st.date||today(),base=(sheet==="day"?"day-shift":"closing")+"-walkthrough-"+dt,img="chore-board-"+dt+".jpg",fd=new FormData();
     fd.append("payload_json",JSON.stringify({embeds:[embed(img)],allowed_mentions:{parse:[]}}));
     fd.append("files[0]",new Blob([fullText()],{type:"text/plain"}),base+".txt");
@@ -316,7 +346,7 @@ $("send").onclick=async()=>{const b=$("send");
     const r=await fetch(url,{method:"POST",body:fd});if(!r.ok)throw new Error(r.status);
     $("note").textContent="Sent to #shift-leaders at "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+".";$("out").hidden=true;st.sentAt=Date.now();save();disarmSend()}
   catch(e){$("note").textContent="Couldn't send to Discord. Use Copy report and paste it in #shift-leaders instead."}
-  b.disabled=false};
+  b.disabled=false}
 let armed=false,armT=0;
 function arm(on){armed=on;clearTimeout(armT);$("clear").textContent=on?"Tap again to clear everything":"Clear this sheet";$("clear").style.borderColor=on?"var(--red)":"";$("clear").style.color=on?"var(--red)":"";if(on)armT=setTimeout(()=>arm(false),4000)}
 $("clear").onclick=()=>{if(!armed)return arm(true);st={day:today(),who:st.who,v:{}};save();setPhoto("");render();disarmSend();$("note").textContent="Sheet cleared."};
