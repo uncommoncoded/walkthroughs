@@ -297,7 +297,8 @@ function summary(){
   const color=att.length?0xF0C832:nf||nskip?0x1ABC9C:0x3BA55C;
   const head=nf?`${nf} item${nf>1?"s":""} flagged`:nskip?`${nskip} item${nskip>1?"s":""} skipped`:"all clear";
   const short=sheet==="day"?"Day shift walkthrough":"Closing walkthrough";
-  return{color,title:`${att.length?"‼️":nf||nskip?"⚠️":"✅"} ${short} · ${head}`,
+  const broke=S.cards.some(c=>c.kind==="broken"&&val(v[c.id]));
+  return{color,title:`${broke?"⚠️":att.length?"‼️":nf||nskip?"📌":"✅"} ${short} · ${head}`,
     sub:[day,tm,md(st.who)||"Shift lead",yes+" done",nskip&&nskip+" skipped"].filter(Boolean).join(" · "),
     who:`**${md(st.who)||"No name"}** · ${[day,tm].filter(Boolean).join(" · ")}`,count:(()=>{const tot=S.cards.reduce((a,c)=>a+scored(c).length,0);return yes>=tot?"All items completed":`${yes} of ${tot} items completed`})(),
     CO,sections:[["‼️ Needs attention:",att],["🚩 Flagged/not done:",no],["⏭️ Skipped:",skip],["👀 Heads up:",flag]].filter(x=>x[1].length),N,notes};
