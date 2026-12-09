@@ -144,6 +144,8 @@ textarea{min-height:96px;resize:vertical;margin-top:8px}
 const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1579940715440373902/SkVYX5dKsUeKmCD0WDrMNGybDbXu3_SUj46NXJ62Ia6vYza2KDaJeOjk_L523rfGlTc6";
 /* OPTIONAL: to post inside a thread, paste the thread ID between the quotes (Discord: right-click the thread → Copy Thread ID). The webhook must belong to the thread's channel. */
 const DISCORD_THREAD_ID = "";
+/* OPTIONAL: webhook for a PRIVATE channel only you can see. When filled in, the form gets a "Private note" box that is sent only there, never to #shift-leaders. */
+const PRIVATE_WEBHOOK = "https://discord.com/api/webhooks/1580328297613754389/FnUAWTX88ke68Pg6rhApvf7SaFmvLyCCaZDt8xWcxN2yvwZMbzTmlu41tbjB5qrkWgwE";
 </script>
 <script>
 {
@@ -166,7 +168,8 @@ const SHEETS={
   {h:"Shift-change comms",items:[["c","Checked in w/ closing shift lead"],["c","Chore checks/reminders"]]},
   {h:"Chore assignments",kind:"chores"},
   {h:"Callouts",kind:"callouts"},
-  {h:"Notes",kind:"notes"}]},
+  {h:"Notes",kind:"notes"},
+  {h:"Private note",kind:"private"}]},
  closing:{title:"Closing Walkthrough",dot:"CLOSE",cards:[WALKIN(),CORNER("Blends made today"),
   {h:"Lobby & appearance",items:[["#","JMD"],["y","Case clean"],["y","Stocked & wrapped"],["y","Labeled & dated"],["#"],["y","A/C working properly"],["y","Retail stocked"],["y","Garbages empty"],["y","Sugar bar stocked & clean"],["y","Tables clean"],["y","Booths clean (under, too)"],["y","Garbages changed"],["y","Floor swept & mopped"],["y","Mats rolled up"],["q","Burnt out lights?"],["#","Bathroom checks! (BOTH)"],["c","Paper towels in dispenser"],["c","Soap stocked"],["c","Floor is clean"],["c","Sink/mirror clean"],["#","Patio"],["c","Tables, chairs neat"],["c","Garbage changed, no litter"]]},
   {h:"Drinks side",items:[["#","Check syrups/toppings/ingredients"],["c","Monins"],["c","Honey, maple, sauces"],["c","Mocha mix"],["#"],["c","Grinders full"],["c","Rags folded"],["c","Chips stocked"],["c","Registers wiped down"],["c","Counters clean"],["#","Coolers fully stocked, <em>not overstocked</em>"],["c","Smoothie freezer"],["c","Iced tea cooler"],["c","Iced coffee cooler"],["c","Milk cooler"],["#"],["c","Floor swept & mopped ✨"],["#","Dry stock (top & bottom)"],["c","Cups & lids"],["c","Wax paper & bags"],["#"],["c","Airpots rinsed and clean"],["c","Milk carafes clean, lids off"],["c","All soiled rags removed"]]},
@@ -178,7 +181,8 @@ const SHEETS={
   {h:"Office & ca$h",items:[["t","Deposit complete, in bottom safe"],["t","Tips in bottom safe"],["t","Cash drawers put back"],["t","Office free of food & garbage"],["t","Desk is clean"]]},
   {h:"Broken equipment?",kind:"broken"},
   {h:"Callouts",kind:"callouts"},
-  {h:"Notes",kind:"notes"}]}
+  {h:"Notes",kind:"notes"},
+  {h:"Private note",kind:"private"}]}
 };
 // give every field a stable id
 Object.entries(SHEETS).forEach(([s,S])=>S.cards.forEach((c,ci)=>{c.id=s+ci;if(c.items)c.items=c.items.map((it,ii)=>Array.isArray(it)?{t:it[0],l:it[1]??"",id:c.id+"_"+ii}:{t:"n",l:it,id:c.id+"_"+ii})}));
@@ -211,6 +215,7 @@ function cardHTML(c){
   const v=st.v;let h=`<section class="card" id="sec-${c.id}" aria-labelledby="h-${c.id}"><h2 id="h-${c.id}">${esc(c.h)}<small id="c-${c.id}"></small></h2>`;
   if(c.kind==="nums")return h+`<div class="nums">${c.items.map(it=>`<label>${esc(it.l)}<input class="f${isTemp(c,it)&&isHot(v[it.id],it)?" hot":""}"${isTemp(c,it)?" data-temp":""} inputmode="${/smoothie/i.test(it.l)?"text":"decimal"}" data-id="${it.id}" value="${esc(v[it.id]??"")}" placeholder="${it.l==="Walk-in temp"||c.unit==="°F"?"°F":"#"}"></label>`).join("")}</div><div class="hotmsg" id="hm-${c.id}" role="alert">${hotMsg(c)}</div></section>`;
   if(c.kind==="chores"){const ph=photo();return h+`<p class="hint">Take a photo of the chore board.</p><div class="photo">${ph?`<img src="${ph}" alt="Chore board photo">`:""}<div class="acts"><label class="pri">${ph?"Retake photo":"Take a photo of the chore board"}<input type="file" accept="image/*" capture="environment" data-photo="${c.id}"></label>${ph?`<button data-rmphoto="${c.id}">Remove</button>`:""}</div><p class="hint" id="phn" role="status"></p></div></section>`}
+  if(c.kind==="private")return PRIVATE_WEBHOOK?h+`<p class="hint">🔒 Only the manager sees this. It isn't posted in #shift-leaders or included in the report.</p><textarea class="f" data-id="${c.id}" aria-label="Private note" placeholder="Anything you'd rather tell the manager privately">${esc(v[c.id]??"")}</textarea></section>`:"";
   if(c.kind==="callouts")return h+`<label class="cl">Who called out?<input class="f" data-id="${c.id}_out" value="${esc(v[c.id+"_out"]??"")}" placeholder="Name and reason, e.g. Sam (sick)"></label><label class="cl">Shout-outs 🙌<textarea class="f" data-id="${c.id}_shout" placeholder="Who did great, and what they did">${esc(v[c.id+"_shout"]??"")}</textarea></label></section>`;
   if(c.kind==="notes"||c.kind==="broken")return h+`<textarea class="f" data-id="${c.id}" aria-label="${esc(c.h)}" placeholder="${c.kind==="broken"?"What's broken, and where":"Anything the next lead or the manager should know"}">${esc(v[c.id]??"")}</textarea></section>`;
   if(c.blends)h+=`<div class="pairs"><span class="hd">${esc(c.blends)}</span><span class="hd">Lbs.</span>${Array.from({length:5},(_,i)=>{const b=v[c.id+"_b"+i]??"",oth=b==="__other"||(b&&!BLENDS.includes(b)),ot=b==="__other"?(v[c.id+"_o"+i]??""):oth?b:"";
@@ -241,7 +246,7 @@ function render(){
   ["day","closing"].forEach(s=>$("b-"+s).setAttribute("aria-pressed",s===sheet));
   $("who").value=st.who||"";$("date").value=st.date||"";$("time").value=st.time||"";
   const short=h=>h.replace(/\*$/,"").replace(/\?$/,"").replace("In the walk-in","Walk-in").replace("Shift lead corner","Shift lead").replace("Lobby & appearance","Lobby").replace("Chore assignments","Chore board").replace("Broken equipment","Broken");
-  $("jump").innerHTML=S.cards.map(c=>`<a href="#sec-${c.id}" data-j="${c.id}">${esc(short(c.h))}</a>`).join("")+`<a href="#send-sec" class="send">Send ↓</a>`;
+  $("jump").innerHTML=S.cards.filter(c=>c.kind!=="private"||PRIVATE_WEBHOOK).map(c=>`<a href="#sec-${c.id}" data-j="${c.id}">${esc(short(c.h))}</a>`).join("")+`<a href="#send-sec" class="send">Send ↓</a>`;
   $("grid").innerHTML=S.cards.map(cardHTML).join("");$("out").hidden=true;$("note").textContent="";arm(false);progress();
 }
 
@@ -315,7 +320,10 @@ function embed(fileName){const R=summary(),E={title:cut(R.title,256),color:R.col
   description:cut([R.who,`-# ${R.count}`,...R.sections.flatMap(([h,l])=>["",`**${h}**`,...l])].join("\n"),4000),
   fields:R.N.map(([k,x])=>({name:k,value:cut(x,1024),inline:!/walk-in|temps|dusted/i.test(k)})),footer:{text:"Full walkthrough attached"},timestamp:new Date().toISOString()};
   R.CO.forEach(([k,x])=>E.fields.push({name:k,value:cut(x,1024),inline:false}));
+  const self=/^https?:/.test(location.protocol)?location.origin+location.pathname:"";
+  const addLink=()=>{if(self)E.fields.push({name:"\u200b",value:`**[📋 Start a new walkthrough](${self})**`,inline:false})};
   if(R.notes)E.fields.push({name:"📝 Notes:",value:R.notes.length>1000?R.notes.slice(0,960)+"… (full notes in the file)":R.notes,inline:false});
+  addLink();
   if(photo())E.image={url:"attachment://"+fileName};
   const size=()=>E.title.length+E.description.length+E.footer.text.length+E.fields.reduce((a,f)=>a+f.name.length+f.value.length,0);
   const nf=E.fields.find(f=>f.name==="📝 Notes:");E.fields.forEach(f=>{if(f.value.length>1024)f.value=cut(f.value,1024)});if(nf&&size()>5900)nf.value=cut(nf.value,Math.max(60,nf.value.length-(size()-5900)))+" (full notes in the file)";
@@ -325,7 +333,7 @@ function fullText(){
   const S=SHEETS[sheet],v=st.v,val=x=>String(x??"").trim(),R=summary(),L=[S.title.toUpperCase(),unmd(R.sub),""];
   const mark=it=>{const x=v[it.id];if(it.t==="o")return `${it.l} ${x==="yes"?"Yes":x==="no"?"No":"—"}`;if(it.t==="q")return x==="yes"?`! ${it.l} Yes — ${val(v[it.id+"_where"])||"location not given"}`:x==="no"?`✓ ${it.l} No`:`– ${it.l} (skipped)`;
     return x==="y"?`✓ ${it.l}`:x==="n"?`✗ ${it.l} — ${val(v[it.id+"_why"])||"no reason given"}`:`– ${it.l} (skipped)`};
-  S.cards.forEach(c=>{L.push(c.h.toUpperCase());
+  S.cards.forEach(c=>{if(c.kind==="private")return;L.push(c.h.toUpperCase());
     if(c.kind==="nums")c.items.forEach(it=>L.push(`  ${it.l}: ${val(v[it.id])?val(v[it.id])+(isTemp(c,it)||c.unit==="°F"?"°F":""):"(skipped)"}${isTemp(c,it)&&isHot(v[it.id],it)?"  ⚠ TOO WARM":""}`));
     else if(c.kind==="chores")L.push(`  Chore board photo: ${photo()?"attached":"none"}`);
     else if(c.kind==="callouts"){L.push("  Called out: "+(val(v[c.id+"_out"])||"none"));L.push("  Shout-outs: "+((val(v[c.id+"_shout"])||"none").split(/\n+/).join("\n              ")))}
@@ -374,6 +382,8 @@ async function doSend(){const b=$("send");
     if(photo())fd.append("files[1]",toBlob(photo()),img);
     const url=DISCORD_WEBHOOK+(DISCORD_THREAD_ID?(DISCORD_WEBHOOK.includes("?")?"&":"?")+"thread_id="+encodeURIComponent(DISCORD_THREAD_ID):"");
     const r=await fetch(url,{method:"POST",body:fd});if(!r.ok)throw new Error(r.status);
+    const pc=SHEETS[sheet].cards.find(c=>c.kind==="private"),pn=pc&&String(st.v[pc.id]||"").trim();
+    if(PRIVATE_WEBHOOK&&pn){const R=summary();try{const r2=await fetch(PRIVATE_WEBHOOK,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({allowed_mentions:{parse:[]},embeds:[{title:"🔒 Private note · "+(sheet==="day"?"Day shift walkthrough":"Closing walkthrough"),description:R.who+"\n\n"+cut(md(pn).replace(/ \/ /g,"\n"),3900),color:0x5865F2}]})});if(!r2.ok)throw 0}catch(e){$("note").textContent="The walkthrough posted, but the private note didn't send. Try Send again or tell the manager directly.";st.sentAt=Date.now();save();disarmSend();b.disabled=false;return}}
     $("note").textContent="Sent to #shift-leaders at "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+".";$("out").hidden=true;st.sentAt=Date.now();save();disarmSend()}
   catch(e){$("note").textContent="Couldn't send to Discord. Use Copy report and paste it in #shift-leaders instead."}
   b.disabled=false}
