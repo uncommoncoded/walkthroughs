@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shift Lead Walkthrough</title>
 <meta name="claude:search" content="A tap-through checklist for a cafe shift lead's walkthrough, with a Day Shift sheet and a Closing sheet. The lead enters walk-in counts and temperatures, answers yes/no checks station by station, assigns chores, and copies a summary report to paste into a chat channel. Looks like a kitchen clipboard: charcoal header, white cards, condensed labels. Also called a shift checklist, closing checklist or manager walkthrough.">
+<meta name="description" content="Day shift and closing walkthrough for shift leads. Tap through each station, then send it to #shift-leaders.">
+<meta property="og:title" content="Shift Lead Walkthrough">
+<meta property="og:description" content="Day shift and closing walkthrough for shift leads. Tap through each station, then send it to #shift-leaders.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#16191c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -31,7 +36,7 @@ button.pri{background:var(--ink);color:var(--bg)}
 <body>
 
 <style>
-.top{background:var(--ink);color:var(--bg);padding-bottom:22px;position:sticky;top:0;z-index:5}
+.top{background:var(--ink);color:var(--bg);padding-bottom:22px}
 .top .wrap{display:grid;gap:14px}
 .title{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .title h1{font-size:clamp(30px,5vw,46px);font-weight:800;flex:1 1 auto}
@@ -91,7 +96,16 @@ button.pri{background:var(--ink);color:var(--bg)}
 .hint{color:var(--mute);font-size:14px;margin:4px 0 0}
 .bl{display:grid;gap:6px}.pairs>*{align-self:start}.bl input[hidden]{display:none}
 textarea{min-height:96px;resize:vertical;margin-top:8px}
+.cl{display:grid;gap:4px;font-weight:600;margin-top:10px}.cl textarea{min-height:76px;margin-top:0}
 </style>
+<style>
+.jump{position:sticky;top:0;z-index:6;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.jump .wrap{display:flex;gap:8px;overflow-x:auto;padding:8px max(4vw,14px);scrollbar-width:none}.jump .wrap::-webkit-scrollbar{display:none}
+.jump a{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:6px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}
+.jump a.done{border-color:var(--ok);color:var(--ok)}.jump a.send{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card,.rep{scroll-margin-top:64px}
+</style>
+<nav class="jump" aria-label="Jump to section"><div class="wrap" id="jump"></div></nav>
 <main class="band"><div class="wrap grid" id="grid"></div></main>
 
 <style>
@@ -109,7 +123,7 @@ textarea{min-height:96px;resize:vertical;margin-top:8px}
 .note{font-size:14px;color:var(--mute);min-height:1.4em;margin:0}
 .miss{background:color-mix(in srgb,var(--red) 10%,var(--card));border-left:4px solid var(--red);padding:10px 12px;border-radius:6px;font-size:15px}
 </style>
-<section class="band rep" aria-labelledby="h-rep"><div class="wrap">
+<section class="band rep" id="send-sec" aria-labelledby="h-rep"><div class="wrap">
   <h2 id="h-rep">Send to #shift-leaders</h2>
   <p class="hint" id="rhint">Copy the report, then paste it in #shift-leaders on Discord.</p>
   <div id="missing"></div>
@@ -151,6 +165,7 @@ const SHEETS={
   {h:"Temps",kind:"nums",unit:"°F",items:["Juice case","Muffin case","Smoothie drawers","Iced tea cooler","Iced coffee cooler","Milk cooler","L bagel bar","R bagel bar"]},
   {h:"Shift-change comms",items:[["c","Checked in w/ closing shift lead"],["c","Chore checks/reminders"]]},
   {h:"Chore assignments",kind:"chores"},
+  {h:"Callouts",kind:"callouts"},
   {h:"Notes",kind:"notes"}]},
  closing:{title:"Closing Walkthrough",dot:"CLOSE",cards:[WALKIN(),CORNER("Blends made"),
   {h:"Lobby & appearance",items:[["#","JMD"],["y","Case clean"],["y","Stocked & wrapped"],["y","Labeled & dated"],["#"],["y","A/C working properly"],["y","Retail stocked"],["y","Garbages empty"],["y","Sugar bar stocked & clean"],["y","Tables clean"],["y","Booths clean (under, too)"],["y","Garbages changed"],["y","Floor swept & mopped"],["y","Mats rolled up"],["q","Burnt out lights?"],["#","Bathroom checks! (BOTH)"],["c","Paper towels in dispenser"],["c","Soap stocked"],["c","Floor is clean"],["c","Sink/mirror clean"],["#","Patio"],["c","Tables, chairs neat"],["c","Garbage changed, no litter"]]},
@@ -162,6 +177,7 @@ const SHEETS={
   {h:"Dish pit!",items:[["c","Mop head tossed, garbage empty"],["c","Bucket & mop sink rinsed"],["c","Cleaning supplies organized"],["c","NO DISHES UNDER SINK"],["c","Floor swept & mopped (under & around sinks)"]]},
   {h:"Office & ca$h",items:[["t","Deposit complete, in bottom safe"],["t","Tips in bottom safe"],["t","Cash drawers put back"],["t","Office free of food & garbage"],["t","Desk is clean"]]},
   {h:"Broken equipment?",kind:"broken"},
+  {h:"Callouts",kind:"callouts"},
   {h:"Notes",kind:"notes"}]}
 };
 // give every field a stable id
@@ -172,9 +188,12 @@ const now=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":
 /* With no #day or #closing in the link, the page opens on Closing from 5 PM until 4 AM, and on Day shift otherwise. */
 const byClock=()=>{const h=new Date().getHours();return h>=17||h<4?"closing":"day"};
 let sheet=location.hash==="#closing"?"closing":location.hash==="#day"?"day":byClock(),st={};
-const load=()=>{st=ls.get("walk."+sheet,{});if(!st.day&&st.date){st.day=st.date;delete st.date;delete st.time}if(st.day!==today()&&!(st.ts&&Date.now()-st.ts<4*3600e3))st={day:today(),who:ls.get("walk.who","")}; if(!st.v)st.v={};for(const k in st.v){const x=st.v[k];if(x===true||x==="t")st.v[k]="y";else if(x==="f")st.v[k]="n";else if(x===false)st.v[k]=""}};
+/* Each sheet starts fresh when its shift starts: Day shift at 4 AM, Closing at 5 PM. Anything last touched before that is cleared. */
+const SHIFT_START={day:4,closing:17};
+const shiftStart=sh=>{const d=new Date();d.setHours(SHIFT_START[sh],0,0,0);if(d>new Date())d.setDate(d.getDate()-1);return d.getTime()};
+const load=()=>{st=ls.get("walk."+sheet,{});if(!st.day&&st.date){st.day=st.date;delete st.date;delete st.time}if(!st.ts||st.ts<shiftStart(sheet))st={day:today(),who:ls.get("walk.who","")}; if(!st.v)st.v={};for(const k in st.v){const x=st.v[k];if(x===true||x==="t")st.v[k]="y";else if(x==="f")st.v[k]="n";else if(x===false)st.v[k]=""}};
 const save=()=>{st.ts=Date.now();ls.set("walk."+sheet,st)};
-let PH={};const photo=()=>{if(PH[sheet]===undefined){const p=ls.get("walk.photo."+sheet,null);PH[sheet]=p&&(p.day===today()||(p.ts&&Date.now()-p.ts<20*3600e3&&st.day===p.day))?p.url:""}return PH[sheet]};
+let PH={};const photo=()=>{if(PH[sheet]===undefined){const p=ls.get("walk.photo."+sheet,null);PH[sheet]=p&&p.ts&&p.ts>=shiftStart(sheet)?p.url:""}return PH[sheet]};
 const setPhoto=url=>{PH[sheet]=url;try{localStorage.setItem("walk.photo."+sheet,JSON.stringify({day:st.day||today(),ts:Date.now(),url}))}catch(e){}};
 const shrink=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,2400/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);const g=cv.getContext("2d");g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";g.drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);ok(cv.toDataURL("image/jpeg",.9))};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u});
 const toBlob=d=>{const [h,b]=d.split(","),bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(";")[0]})};
@@ -184,14 +203,15 @@ function rowHTML(it){const val=st.v[it.id]||"",L=esc(it.l);
   if(it.t==="o")return `<div class="row" data-row="${it.id}"><span class="l">${L}</span><span class="yn q opt" role="group" aria-label="Cold brew: ${L}">${["yes","no"].map(x=>`<button data-id="${it.id}" data-v="${x}" class="${val===x?"on":""}" aria-pressed="${val===x}">${x==="yes"?"Yes":"No"}</button>`).join("")}</span></div>`;
   if(it.t==="q")return `<div class="row" data-row="${it.id}"><span class="l">${L}</span><span class="yn q" role="group" aria-label="${L}">${["yes","no"].map(x=>`<button data-id="${it.id}" data-v="${x}" class="${val===x?"on":""}" aria-pressed="${val===x}">${x==="yes"?"Yes":"No"}</button>`).join("")}</span>${val==="yes"?`<label class="why" style="color:var(--ink)">Where?<input class="f" data-id="${it.id}_where" value="${esc(st.v[it.id+"_where"]??"")}" placeholder="e.g. bathroom vanity, patio sconce"></label>`:""}</div>`;
   return `<div class="row" data-row="${it.id}"><span class="l">${L}</span><span class="yn" role="group" aria-label="${L}"><button data-id="${it.id}" data-v="y" class="${val==="y"?"on":""}" aria-pressed="${val==="y"}" aria-label="Done">✓</button><button data-id="${it.id}" data-v="n" class="${val==="n"?"on":""}" aria-pressed="${val==="n"}" aria-label="Not done">✗</button></span>${val==="n"?`<label class="why">Why wasn't it done?<input class="f" data-id="${it.id}_why" value="${esc(st.v[it.id+"_why"]??"")}" placeholder="e.g. out of soap, ordered more"></label>`:""}</div>`}
-const LIMIT=it=>/smoothie/i.test(it.l)?29:40,isTemp=(c,it)=>(c.unit==="°F"&&it.l!=="Muffin case")||it.l==="Walk-in temp",isHot=(x,it)=>String(x??"").trim()!==""&&parseFloat(x)>=LIMIT(it);
+const LIMIT=it=>/smoothie/i.test(it.l)?29:45,isTemp=(c,it)=>(c.unit==="°F"&&it.l!=="Muffin case")||it.l==="Walk-in temp",isHot=(x,it)=>String(x??"").trim()!==""&&parseFloat(x)>=LIMIT(it);
 function hotMsg(c){const h=c.items.filter(it=>isTemp(c,it)&&isHot(st.v[it.id],it));if(!h.length)return"";
   return `<b>⚠ Tell a manager immediately</b>${h.map(it=>`${esc(it.l)} is ${esc(String(st.v[it.id]).trim())}°F (should be below ${LIMIT(it)}°F)`).join("<br>")}`}
 const BLENDS=["House","Espresso","Decaf espresso","Seasonal","Black iced tea","Green citrus mint","Lavender chamomile"];
 function cardHTML(c){
-  const v=st.v;let h=`<section class="card" aria-labelledby="h-${c.id}"><h2 id="h-${c.id}">${esc(c.h)}<small id="c-${c.id}"></small></h2>`;
+  const v=st.v;let h=`<section class="card" id="sec-${c.id}" aria-labelledby="h-${c.id}"><h2 id="h-${c.id}">${esc(c.h)}<small id="c-${c.id}"></small></h2>`;
   if(c.kind==="nums")return h+`<div class="nums">${c.items.map(it=>`<label>${esc(it.l)}<input class="f${isTemp(c,it)&&isHot(v[it.id],it)?" hot":""}"${isTemp(c,it)?" data-temp":""} inputmode="${/smoothie/i.test(it.l)?"text":"decimal"}" data-id="${it.id}" value="${esc(v[it.id]??"")}" placeholder="${it.l==="Walk-in temp"||c.unit==="°F"?"°F":"#"}"></label>`).join("")}</div><div class="hotmsg" id="hm-${c.id}" role="alert">${hotMsg(c)}</div></section>`;
   if(c.kind==="chores"){const ph=photo();return h+`<p class="hint">Take a photo of the chore board.</p><div class="photo">${ph?`<img src="${ph}" alt="Chore board photo">`:""}<div class="acts"><label class="pri">${ph?"Retake photo":"Take a photo of the chore board"}<input type="file" accept="image/*" capture="environment" data-photo="${c.id}"></label>${ph?`<button data-rmphoto="${c.id}">Remove</button>`:""}</div><p class="hint" id="phn" role="status"></p></div></section>`}
+  if(c.kind==="callouts")return h+`<label class="cl">Who called out?<input class="f" data-id="${c.id}_out" value="${esc(v[c.id+"_out"]??"")}" placeholder="Name and reason, e.g. Sam (sick)"></label><label class="cl">Shout-outs 🙌<textarea class="f" data-id="${c.id}_shout" placeholder="Who did great, and what they did">${esc(v[c.id+"_shout"]??"")}</textarea></label></section>`;
   if(c.kind==="notes"||c.kind==="broken")return h+`<textarea class="f" data-id="${c.id}" aria-label="${esc(c.h)}" placeholder="${c.kind==="broken"?"What's broken, and where":"Anything the next lead or the manager should know"}">${esc(v[c.id]??"")}</textarea></section>`;
   if(c.blends)h+=`<div class="pairs"><span class="hd">${esc(c.blends)}</span><span class="hd">Lbs.</span>${Array.from({length:5},(_,i)=>{const b=v[c.id+"_b"+i]??"",oth=b==="__other"||(b&&!BLENDS.includes(b)),ot=b==="__other"?(v[c.id+"_o"+i]??""):oth?b:"";
     return `<div class="bl"><select class="f" data-id="${c.id}_b${i}" data-blend="${c.id}_o${i}" aria-label="Blend ${i+1}"><option value="">Pick a blend</option>${BLENDS.map(x=>`<option${b===x?" selected":""}>${esc(x)}</option>`).join("")}<option value="__other"${oth?" selected":""}>Other (type it in)</option></select><input class="f" data-id="${c.id}_o${i}" aria-label="Other blend ${i+1}" placeholder="Blend name" value="${esc(ot)}"${oth?"":" hidden"}></div><input class="f" data-id="${c.id}_a${i}" inputmode="decimal" aria-label="Pounds of blend ${i+1}" value="${esc(v[c.id+"_a"+i]??"")}">`}).join("")}</div>`;
@@ -208,7 +228,7 @@ const scored=c=>c.kind==="chores"?[{id:c.id+"_photo",l:"Chore board photo",t:"p"
 const isDone=it=>{if(it.t==="p")return !!photo();const x=st.v[it.id];return x!==undefined&&x!==""&&x!==false};
 function progress(){
   const S=SHEETS[sheet];let all=0,done=0;
-  S.cards.forEach(c=>{const its=scored(c);if(!its.length)return;const d=its.filter(isDone).length;all+=its.length;done+=d;const el=$("c-"+c.id);if(el)el.textContent=d===its.length?"✓ all done":`${d}/${its.length}`});
+  S.cards.forEach(c=>{const its=scored(c);if(!its.length)return;const d=its.filter(isDone).length;all+=its.length;done+=d;const el=$("c-"+c.id);if(el)el.textContent=d===its.length?"✓ all done":`${d}/${its.length}`;const j=document.querySelector(`[data-j="${c.id}"]`);if(j){j.classList.toggle("done",d===its.length);j.textContent=(d===its.length?"✓ ":"")+j.textContent.replace(/^✓ /,"")}});
   $("bar").style.width=(all?done/all*100:0)+"%";$("pct").textContent=`${done} of ${all} done`;
   let why=0;S.cards.forEach(c=>c.items&&c.items.forEach(it=>{if(st.v[it.id]==="n"&&!(st.v[it.id+"_why"]||"").trim())why++}));
   $("missing").innerHTML=(all-done?`<div class="miss"><b>${all-done} not answered yet.</b> They'll show in the report as skipped.</div>`:"")+(why?`<div class="miss" style="margin-top:8px"><b>${why} marked ✗ with no reason.</b> Add why so the next lead knows.</div>`:"");
@@ -220,9 +240,12 @@ function render(){
   document.title=S.title;
   ["day","closing"].forEach(s=>$("b-"+s).setAttribute("aria-pressed",s===sheet));
   $("who").value=st.who||"";$("date").value=st.date||"";$("time").value=st.time||"";
+  const short=h=>h.replace(/\*$/,"").replace(/\?$/,"").replace("In the walk-in","Walk-in").replace("Shift lead corner","Shift lead").replace("Lobby & appearance","Lobby").replace("Chore assignments","Chore board").replace("Broken equipment","Broken");
+  $("jump").innerHTML=S.cards.map(c=>`<a href="#sec-${c.id}" data-j="${c.id}">${esc(short(c.h))}</a>`).join("")+`<a href="#send-sec" class="send">Send ↓</a>`;
   $("grid").innerHTML=S.cards.map(cardHTML).join("");$("out").hidden=true;$("note").textContent="";arm(false);progress();
 }
 
+$("jump").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();const t=document.querySelector(a.getAttribute("href"));if(t){t.scrollIntoView({behavior:"smooth",block:"start"});const f=t.querySelector("button,input,textarea,select");if(f)setTimeout(()=>f.focus({preventScroll:true}),450)}});
 $("grid").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(!b)return;const id=b.dataset.id,v=b.dataset.v;
   st.v[id]=st.v[id]===v?"":v;const row=b.closest(".row");row.outerHTML=rowHTML(ITEM[id]);
   const nr=document.querySelector(`[data-row="${id}"]`);if(nr.querySelector("input"))nr.querySelector("input").focus();else nr.querySelector(`button[data-v="${v}"]`).focus();
@@ -236,7 +259,7 @@ const go=s=>{if(s===sheet)return;sheet=s;try{history.replaceState(null,"","#"+s)
 $("b-day").onclick=()=>go("day");$("b-closing").onclick=()=>go("closing");
 window.addEventListener("hashchange",()=>go(location.hash==="#closing"?"closing":location.hash==="#day"?"day":byClock()));
 
-/* Line colour: red = something important (temp too warm, broken equipment, Office & cash or Appliances OFF item marked ✗);
+/* Line colour: red = something important (temp too warm, Office & cash or Appliances OFF item marked ✗); dark orange = broken equipment;
    yellow = something minor (any other ✗, skipped items, burnt-out lights, no chore board photo); green = all good. */
 const IMPORTANT=/office|appliances/i;
 const md=x=>String(x??"").trim().replace(/([\\*_~`|>#\[\]])/g,"\\$1").replace(/\n+/g," / ");
@@ -247,7 +270,7 @@ function summary(){
   const day=isNaN(d)?st.date:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate();
   const tm=st.time?(()=>{let[h,m]=st.time.split(":").map(Number);const ap=h>=12?"PM":"AM";h=h%12||12;return`${h}:${String(m).padStart(2,"0")} ${ap}`})():"";
   const nm=x=>x.replace(/\?$/,"").replace(" (#)","");
-  let yes=0,nskip=0,red=false,minor=false;const no=[],skip=[],hot=[],flag=[],N=[];
+  let yes=0,nskip=0,red=false,minor=false,orange=false;const no=[],skip=[],hot=[],flag=[],N=[];
   S.cards.forEach(c=>{const its=scored(c),G=[];let g={n:c.h.replace(/\*$/,""),all:0,sk:[]};G.push(g);
     const subOf={};if(c.items){let cur="";c.items.forEach(it=>{if(it.t==="#")cur=(it.l||"").replace(/<[^>]+>/g,"").replace(/[,(].*$/,"").trim();else subOf[it.id]=cur})}
     its.forEach(it=>{const sb=subOf[it.id]||"";if(sb!==(g.sub||"")){g=G.find(x=>(x.sub||"")===sb)||(G.push({n:sb||c.h.replace(/\*$/,""),sub:sb,all:0,sk:[]}),G[G.length-1])}
@@ -255,7 +278,7 @@ function summary(){
       if(!isDone(it)){if(it.t!=="p")g.sk.push(it.l)}else if(v[it.id]==="n"){no.push(`❌ **${nm(it.l)}** — ${val(v[it.id+"_why"])||"_no reason given_"}`);if(IMPORTANT.test(c.h))red=true;else minor=true}else yes++});
     G.forEach(g=>{if(!g.sk.length)return;nskip+=g.sk.length;minor=true;skip.push(`- **${g.n}** — ${g.sk.length===g.all&&g.all>1?"all "+g.all:g.sk.map(nm).join(", ")}`)})});
   S.cards.forEach(c=>c.kind==="nums"&&c.items.forEach(it=>{if(isTemp(c,it)&&isHot(v[it.id],it)){hot.push(`- **${it.l}** — ${T(v[it.id])}°F (should be below ${LIMIT(it)}°)`);red=true}}));
-  S.cards.forEach(c=>{if(c.kind==="broken"&&val(v[c.id])){flag.push(`- **Broken equipment** — ${val(v[c.id])}`);red=true}});
+  S.cards.forEach(c=>{if(c.kind==="broken"&&val(v[c.id])){flag.push(`- **Broken equipment** — ${val(v[c.id])}`);orange=true}});
   S.cards.forEach(c=>c.items&&c.items.forEach(i=>{if(i.t==="q"&&v[i.id]==="yes"){flag.push(`- **${nm(i.l)}** — ${val(v[i.id+"_where"])||"_location not given_"}`);minor=true}}));
   S.cards.forEach(c=>{if(c.kind==="chores"&&!photo()){flag.push("- **No chore board photo**");minor=true}});
   S.cards.forEach(c=>{if(!c.blends)return;
@@ -266,30 +289,33 @@ function summary(){
     const t=c.items.filter(i=>i!==tp&&val(v[i.id])).map(i=>isTemp(c,i)&&isHot(v[i.id],i)?`**${i.l} ${T(v[i.id])}° 🌡️**`:c.unit==="°F"?`${i.l} ${T(v[i.id])}°`:`${i.l} x ${val(v[i.id])}`);if(tp&&val(v[tp.id]))t.unshift(`**${T(v[tp.id])}°F${isHot(v[tp.id],tp)?" 🌡️":""}**`);
     if(t.length)N.push([c.h==="Temps"?"Temps:":"Walk-in:",t.join(" · ")])});
   S.cards.forEach(c=>{if(!/dusting/i.test(c.h))return;const xs=c.items.filter(i=>i.t==="x"&&val(v[i.id]));if(xs.length)N.push(["Also dusted:",xs.map(i=>val(v[i.id])).join(" · ")])});
+  const CO=[];S.cards.forEach(c=>{if(c.kind!=="callouts")return;const o=val(v[c.id+"_out"]),sh=String(v[c.id+"_shout"]??"").trim().split(/\n+/).map(md).join("\n");if(o)CO.push(["📵 Called out:",o]);if(sh)CO.push(["🙌 Shout-outs:",sh])});
   let notes="";S.cards.forEach(c=>{if(c.kind==="notes")notes=String(v[c.id]??"").trim().split(/\n+/).map(md).join("\n")});
-  const level=red?"red":minor?"yellow":"green";
+  const level=red?"red":orange?"orange":minor?"yellow":"green";
   const nf=no.length+hot.length+flag.length;
   const head=nf?`${nf} item${nf>1?"s":""} flagged`:nskip?`${nskip} item${nskip>1?"s":""} skipped`:"all clear";
   const short=sheet==="day"?"Day shift walkthrough":"Closing walkthrough";
-  return{level,title:`${{red:"🚨",yellow:"⚠️",green:"✅"}[level]} ${short} · ${head}`,
+  return{level,title:`${{red:"🚨",orange:"🔧",yellow:"⚠️",green:"✅"}[level]} ${short} · ${head}`,
     sub:[day,tm,md(st.who)||"Shift lead",yes+" done",nskip&&nskip+" skipped"].filter(Boolean).join(" · "),
     who:`**${md(st.who)||"No name"}** · ${[day,tm].filter(Boolean).join(" · ")}`,count:(()=>{const tot=S.cards.reduce((a,c)=>a+scored(c).length,0);return yes>=tot?"All items completed":`${yes} of ${tot} items completed`})(),
-    sections:[["🌡️ Too warm:",hot],["🚩 Flagged/not done:",no],["⏭️ Skipped:",skip],["🔧 Heads up:",flag]].filter(x=>x[1].length),N,notes};
+    CO,sections:[["🌡️ Too warm:",hot],["🚩 Flagged/not done:",no],["⏭️ Skipped:",skip],["🔧 Heads up:",flag]].filter(x=>x[1].length),N,notes};
 }
 function report(){const R=summary(),L=[`## ${R.title}`,R.who,`-# ${R.count}`];
   R.sections.forEach(([h,l])=>L.push(`### ${h}`,...l));
   if(R.N.length)L.push("### Today's numbers:",...R.N.map(([k,x])=>`**${k}** ${x}`));
   if(photo())L.push("","📷 Chore board photo below");
+  R.CO.forEach(([k,x])=>L.push(`### ${k}`,x));
   if(R.notes)L.push("### 📝 Notes:",R.notes);
   return L.join("\n")}
 const cut=(t,n)=>t.length>n?t.slice(0,n-1)+"…":t;
-function embed(fileName){const R=summary(),E={title:cut(R.title,256),color:{red:0xDA373C,yellow:0xF0B232,green:0x3BA55C}[R.level],
+function embed(fileName){const R=summary(),E={title:cut(R.title,256),color:{red:0xDA373C,orange:0xC2570C,yellow:0xF0B232,green:0x3BA55C}[R.level],
   description:cut([R.who,`-# ${R.count}`,...R.sections.flatMap(([h,l])=>["",`**${h}**`,...l])].join("\n"),4000),
   fields:R.N.map(([k,x])=>({name:k,value:cut(x,1024),inline:!/walk-in|temps|dusted/i.test(k)})),footer:{text:"Full walkthrough attached"},timestamp:new Date().toISOString()};
+  R.CO.forEach(([k,x])=>E.fields.push({name:k,value:cut(x,1024),inline:false}));
   if(R.notes)E.fields.push({name:"📝 Notes:",value:R.notes.length>1000?R.notes.slice(0,960)+"… (full notes in the file)":R.notes,inline:false});
   if(photo())E.image={url:"attachment://"+fileName};
   const size=()=>E.title.length+E.description.length+E.footer.text.length+E.fields.reduce((a,f)=>a+f.name.length+f.value.length,0);
-  const nf=E.fields.find(f=>f.name==="📝 Notes:");if(nf&&size()>5900)nf.value=cut(nf.value,Math.max(60,nf.value.length-(size()-5900)))+" (full notes in the file)";
+  const nf=E.fields.find(f=>f.name==="📝 Notes:");E.fields.forEach(f=>{if(f.value.length>1024)f.value=cut(f.value,1024)});if(nf&&size()>5900)nf.value=cut(nf.value,Math.max(60,nf.value.length-(size()-5900)))+" (full notes in the file)";
   if(size()>5900)E.description=cut(E.description,E.description.length-(size()-5900));
   return E}
 function fullText(){
@@ -299,6 +325,7 @@ function fullText(){
   S.cards.forEach(c=>{L.push(c.h.toUpperCase());
     if(c.kind==="nums")c.items.forEach(it=>L.push(`  ${it.l}: ${val(v[it.id])?val(v[it.id])+(isTemp(c,it)||c.unit==="°F"?"°F":""):"(skipped)"}${isTemp(c,it)&&isHot(v[it.id],it)?"  ⚠ TOO WARM":""}`));
     else if(c.kind==="chores")L.push(`  Chore board photo: ${photo()?"attached":"none"}`);
+    else if(c.kind==="callouts"){L.push("  Called out: "+(val(v[c.id+"_out"])||"none"));L.push("  Shout-outs: "+((val(v[c.id+"_shout"])||"none").split(/\n+/).join("\n              ")))}
     else if(c.kind==="notes"||c.kind==="broken")L.push("  "+(val(v[c.id])||"none"));
     else{if(c.blends){const bn=i=>v[c.id+"_b"+i]==="__other"?val(v[c.id+"_o"+i]):val(v[c.id+"_b"+i]);const b=[0,1,2,3,4].filter(i=>bn(i));L.push(`  ${c.blends}: ${b.map(i=>`${bn(i)} x ${val(v[c.id+"_a"+i])||"?"} lb`).join(", ")||"none"}`)}
       let pad="  ";c.items.forEach(it=>{if(it.t==="#"){if(it.l){L.push("  "+it.l.replace(/<[^>]+>/g,""));pad="      "}else pad="  ";return}
