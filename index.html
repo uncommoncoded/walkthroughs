@@ -320,10 +320,7 @@ function embed(fileName){const R=summary(),E={title:cut(R.title,256),color:R.col
   description:cut([R.who,`-# ${R.count}`,...R.sections.flatMap(([h,l])=>["",`**${h}**`,...l])].join("\n"),4000),
   fields:R.N.map(([k,x])=>({name:k,value:cut(x,1024),inline:!/walk-in|temps|dusted/i.test(k)})),footer:{text:"Full walkthrough attached"},timestamp:new Date().toISOString()};
   R.CO.forEach(([k,x])=>E.fields.push({name:k,value:cut(x,1024),inline:false}));
-  const self=/^https?:/.test(location.protocol)?location.origin+location.pathname:"";
-  const addLink=()=>{if(self)E.fields.push({name:"\u200b",value:`**[📋 Start a new walkthrough](${self})**`,inline:false})};
   if(R.notes)E.fields.push({name:"📝 Notes:",value:R.notes.length>1000?R.notes.slice(0,960)+"… (full notes in the file)":R.notes,inline:false});
-  addLink();
   if(photo())E.image={url:"attachment://"+fileName};
   const size=()=>E.title.length+E.description.length+E.footer.text.length+E.fields.reduce((a,f)=>a+f.name.length+f.value.length,0);
   const nf=E.fields.find(f=>f.name==="📝 Notes:");E.fields.forEach(f=>{if(f.value.length>1024)f.value=cut(f.value,1024)});if(nf&&size()>5900)nf.value=cut(nf.value,Math.max(60,nf.value.length-(size()-5900)))+" (full notes in the file)";
@@ -377,7 +374,8 @@ $("send").onclick=()=>{if(needName())return;ask(doSend,"send")};
 async function doSend(){const b=$("send");
   b.disabled=true;stamp();$("note").textContent="Sending…";
   try{const dt=st.date||today(),base=(sheet==="day"?"day-shift":"closing")+"-walkthrough-"+dt,img="chore-board-"+dt+".jpg",fd=new FormData();
-    fd.append("payload_json",JSON.stringify({embeds:[embed(img)],allowed_mentions:{parse:[]}}));
+    const E1=embed(img),self=/^https?:/.test(location.protocol)?location.origin+location.pathname:"";
+    fd.append("payload_json",JSON.stringify({embeds:self?[E1,{color:E1.color,description:`-# [📋 Start a new walkthrough](${self})`}]:[E1],allowed_mentions:{parse:[]}}));
     fd.append("files[0]",new Blob([fullText()],{type:"text/plain"}),base+".txt");
     if(photo())fd.append("files[1]",toBlob(photo()),img);
     const url=DISCORD_WEBHOOK+(DISCORD_THREAD_ID?(DISCORD_WEBHOOK.includes("?")?"&":"?")+"thread_id="+encodeURIComponent(DISCORD_THREAD_ID):"");
