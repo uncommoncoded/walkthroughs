@@ -18,7 +18,7 @@
    PICTURE: the live checklist itself, station cards in walking order, with a progress bar that fills as you go.
    COLOUR and TYPE: matches the Daily Prep List — steel-white ground, charcoal ink, yellow day dot, red for "No". Barlow Condensed labels.
    LAYOUT: header with sheet switch and progress, then station cards in two flowing columns, report at the end. */
-:root{color-scheme:light dark;--bg:light-dark(#eef0f1,#15181b);--card:light-dark(#fff,#1f2327);--ink:light-dark(#16191c,#eceff1);--mute:light-dark(#5c656d,#9aa4ad);--line:light-dark(#d5dade,#2f353b);--red:light-dark(#c8281e,#ff5a4c);--dot:#f2c200;--ok:light-dark(#1d6b45,#5fd39a);--field:light-dark(#f6f7f8,#171a1d)}
+:root{color-scheme:light dark;--bg:light-dark(#eef0f1,#15181b);--card:light-dark(#fff,#1f2327);--ink:light-dark(#16191c,#eceff1);--mute:light-dark(#5c656d,#9aa4ad);--line:light-dark(#d5dade,#2f353b);--red:light-dark(#c8281e,#ff5a4c);--dot:#f2c200;--ok:light-dark(#1d6b45,#5fd39a);--field:light-dark(#f6f7f8,#171a1d);--focus:light-dark(#2f6fd6,#7fb0ff);--warn:light-dark(#c2570c,#ff9a4d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -27,7 +27,7 @@ h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margi
 .wrap{max-width:1240px;margin:0 auto}
 input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
 input,select,textarea{background:var(--field);border:1.5px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--dot);outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 button{min-height:44px;border-radius:8px;border:1.5px solid var(--ink);background:var(--card);padding:8px 16px;font-weight:700;cursor:pointer}
 button.pri{background:var(--ink);color:var(--bg)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -88,9 +88,9 @@ button.pri{background:var(--ink);color:var(--bg)}
 .row.txt input{margin-top:4px}
 .nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:8px}
 .nums label{display:grid;gap:3px;font-size:14px;font-weight:600;line-height:1.15}
-.hotmsg:not(:empty){margin-top:12px;background:var(--red);color:#fff;border-radius:10px;padding:12px 14px;font-weight:600;line-height:1.35}.hotmsg b{display:block;font:800 20px "Barlow Condensed"}
-.nums input{text-align:right}.nums input.hot{border-color:var(--red);color:var(--red);font-weight:700;background:color-mix(in srgb,var(--red) 10%,var(--field))}
-.photo{display:grid;gap:10px;margin-top:10px}.photo img{width:100%;max-height:420px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:var(--field)}.photo .acts{display:flex;gap:8px;flex-wrap:wrap}.photo label.pri{display:inline-flex;align-items:center;justify-content:center;min-height:52px;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:700;padding:8px 18px;cursor:pointer}.photo label.pri:focus-within{outline:3px solid var(--dot);outline-offset:2px}.photo input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.hotmsg:not(:empty){margin-top:12px;background:var(--warn);color:light-dark(#fff,#1f1000);border-radius:10px;padding:12px 14px;font-weight:600;line-height:1.35}.hotmsg .ok2{display:block;margin-top:6px;font-weight:500;opacity:.9}.hotmsg b{display:block;font:800 20px "Barlow Condensed"}
+.nums input{text-align:right}.nums input.hot{border-color:var(--warn);color:var(--warn);font-weight:700;background:color-mix(in srgb,var(--warn) 12%,var(--field))}
+.photo{display:grid;gap:10px;margin-top:10px}.photo img{width:100%;max-height:420px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:var(--field)}.photo .acts{display:flex;gap:8px;flex-wrap:wrap}.photo label.pri{display:inline-flex;align-items:center;justify-content:center;min-height:52px;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:700;padding:8px 18px;cursor:pointer}.photo label.pri:focus-within{outline:3px solid var(--focus);outline-offset:2px}.photo input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
 .pairs{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:6px 8px;margin-top:8px}
 .pairs .hd{font-size:13px;color:var(--mute);font-weight:600}
 .hint{color:var(--mute);font-size:14px;margin:4px 0 0}
@@ -209,7 +209,7 @@ function rowHTML(it){const val=st.v[it.id]||"",L=esc(it.l);
   return `<div class="row" data-row="${it.id}"><span class="l">${L}</span><span class="yn" role="group" aria-label="${L}"><button data-id="${it.id}" data-v="y" class="${val==="y"?"on":""}" aria-pressed="${val==="y"}" aria-label="Done">✓</button><button data-id="${it.id}" data-v="n" class="${val==="n"?"on":""}" aria-pressed="${val==="n"}" aria-label="Not done">✗</button></span>${val==="n"?`<label class="why">Why wasn't it done?<input class="f" data-id="${it.id}_why" value="${esc(st.v[it.id+"_why"]??"")}" placeholder="e.g. out of soap, ordered more"></label>`:""}</div>`}
 const LIMIT=it=>/smoothie/i.test(it.l)?29:45,isTemp=(c,it)=>(c.unit==="°F"&&it.l!=="Muffin case")||it.l==="Walk-in temp",isHot=(x,it)=>String(x??"").trim()!==""&&parseFloat(x)>=LIMIT(it);
 function hotMsg(c){const h=c.items.filter(it=>isTemp(c,it)&&isHot(st.v[it.id],it));if(!h.length)return"";
-  return `<b>⚠ Tell a manager immediately</b>${h.map(it=>`${esc(it.l)} is ${esc(String(st.v[it.id]).trim())}°F (should be below ${LIMIT(it)}°F)`).join("<br>")}`}
+  return `<b>⚠ Tell a manager!</b>${h.map(it=>`${esc(it.l)} is ${esc(String(st.v[it.id]).trim())}°F (should be below ${LIMIT(it)}°F)`).join("<br>")}<span class="ok2">Carry on with the walkthrough after you've let a manager know.</span>`}
 const BLENDS=["House","Espresso","Decaf espresso","Seasonal","Black iced tea","Green citrus mint","Lavender chamomile"];
 function cardHTML(c){
   const v=st.v;let h=`<section class="card" id="sec-${c.id}" aria-labelledby="h-${c.id}"><h2 id="h-${c.id}">${esc(c.h)}<small id="c-${c.id}"></small></h2>`;
