@@ -174,7 +174,7 @@ const SHEETS={
   {h:"Lobby & appearance",items:[["#","JMD"],["y","Case clean"],["y","Stocked & wrapped"],["y","Labeled & dated"],["#"],["y","A/C working properly"],["y","Retail stocked"],["y","Garbages empty"],["y","Sugar bar stocked & clean"],["y","Tables clean"],["y","Booths clean (under, too)"],["y","Garbages changed"],["y","Floor swept & mopped"],["y","Mats rolled up"],["q","Burnt out lights?"],["#","Bathroom checks! (BOTH)"],["c","Paper towels in dispenser"],["c","Soap stocked"],["c","Floor is clean"],["c","Sink/mirror clean"],["#","Patio"],["c","Tables, chairs neat"],["c","Garbage changed, no litter"]]},
   {h:"Drinks side",items:[["#","Check syrups/toppings/ingredients"],["c","Monins"],["c","Honey, maple, sauces"],["c","Mocha mix"],["#"],["c","Grinders full"],["c","Rags folded"],["c","Chips stocked"],["c","Registers wiped down"],["c","Counters clean"],["#","Coolers fully stocked, <em>not overstocked</em>"],["c","Smoothie freezer"],["c","Iced tea cooler"],["c","Iced coffee cooler"],["c","Milk cooler"],["#"],["c","Floor swept & mopped ✨"],["#","Dry stock (top & bottom)"],["c","Cups & lids"],["c","Wax paper & bags"],["#"],["c","Airpots rinsed and clean"],["c","Milk carafes clean, lids off"],["c","All soiled rags removed"]]},
   {h:"Bagel bar",items:[["c","All boards sani’d"],["c","Bagel shelves clean & sani’d"],["c","Top stocked"],["c","Bottom stocked"],["c","Dates checked"],["c","Egg machines reassembled"],["c","Bagel bars wrapped, lids closed & clean"],["c","Rags folded"],["c","Microwave clean"],["c","Soup warmers clean, 3 in water in each"],["c","All spreaders, scoops, knives clean & replaced*"],["c","Garbages empty, swept behind"],["c","All soiled rags removed"],["c","Bagel waste is LOGGED"],...DRY]},
-  {h:"Baconator",items:[["c","CLEAN INSIDE & OUT"]]},
+  {h:"Baconator",items:[["c","CLEAN INSIDE & OUT","Baconator clean inside & out"]]},
   {h:"Appliances OFF?",items:[["c","Dessert case *lights*"],["c","Toaster"],["c","Baconator"],["c","Egg warmers"],["c","Soup warmers"]]},
   {h:"Dusting*",items:[["c","Half-walls"],["x","Other (specify)"],["x",""],["x",""]]},
   {h:"Dish pit!",items:[["c","Mop head tossed, garbage empty"],["c","Bucket & mop sink rinsed"],["c","Cleaning supplies organized"],["c","NO DISHES UNDER SINK"],["c","Floor swept & mopped (under & around sinks)"]]},
@@ -185,7 +185,7 @@ const SHEETS={
   {h:"Private note",kind:"private"}]}
 };
 // give every field a stable id
-Object.entries(SHEETS).forEach(([s,S])=>S.cards.forEach((c,ci)=>{c.id=s+ci;if(c.items)c.items=c.items.map((it,ii)=>Array.isArray(it)?{t:it[0],l:it[1]??"",id:c.id+"_"+ii}:{t:"n",l:it,id:c.id+"_"+ii})}));
+Object.entries(SHEETS).forEach(([s,S])=>S.cards.forEach((c,ci)=>{c.id=s+ci;if(c.items)c.items=c.items.map((it,ii)=>Array.isArray(it)?{t:it[0],l:it[1]??"",r:it[2],id:c.id+"_"+ii}:{t:"n",l:it,id:c.id+"_"+ii})}));
 
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const now=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
@@ -281,7 +281,7 @@ function summary(){
     const subOf={};if(c.items){let cur="";c.items.forEach(it=>{if(it.t==="#")cur=(it.l||"").replace(/<[^>]+>/g,"").replace(/[,(].*$/,"").trim();else subOf[it.id]=cur})}
     its.forEach(it=>{const sb=subOf[it.id]||"";if(sb!==(g.sub||"")){g=G.find(x=>(x.sub||"")===sb)||(G.push({n:sb||c.h.replace(/\*$/,""),sub:sb,all:0,sk:[]}),G[G.length-1])}
       if(it.t!=="p")g.all++;
-      if(!isDone(it)){if(it.t!=="p")g.sk.push(it.l)}else if(v[it.id]==="n"){(IMPORTANT.test(c.h)?att:no).push(`❌ **${nm(it.l)}** — ${val(v[it.id+"_why"])||"_no reason given_"}`)}else yes++});
+      if(!isDone(it)){if(it.t!=="p")g.sk.push(it.l)}else if(v[it.id]==="n"){(IMPORTANT.test(c.h)?att:no).push(`❌ **${nm(it.r||it.l)}** — ${val(v[it.id+"_why"])||"_no reason given_"}`)}else yes++});
     G.forEach(g=>{if(!g.sk.length)return;nskip+=g.sk.length;skip.push(`- **${g.n}** — ${g.sk.length===g.all&&g.all>1?"all "+g.all:g.sk.map(nm).join(", ")}`)})});
   S.cards.forEach(c=>c.kind==="nums"&&c.items.forEach(it=>{if(isTemp(c,it)&&isHot(v[it.id],it))att.push(`🌡️ **${it.l}** — ${T(v[it.id])}°F (should be below ${LIMIT(it)}°)`)}));
   S.cards.forEach(c=>{if(c.kind==="broken"&&val(v[c.id]))att.push(`🔧 **Broken equipment** — ${val(v[c.id])}`)});
