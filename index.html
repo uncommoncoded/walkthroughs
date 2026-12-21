@@ -131,6 +131,14 @@ textarea{min-height:96px;resize:vertical;margin-top:8px}
   <div class="acts"><button class="pri" id="send" hidden>Send to #shift-leaders</button><button class="pri" id="copy">Copy report</button><button id="clear">Clear this sheet</button></div>
   <textarea id="out" readonly hidden aria-label="Report text"></textarea>
 </div></section>
+<div id="pinbox" class="ask" hidden><div class="askbox" role="dialog" aria-modal="true" aria-labelledby="pintitle">
+  <button class="askx" id="pinx" aria-label="Close">✕</button>
+  <h2 id="pintitle">Store PIN</h2>
+  <p>Enter the store PIN to send walkthroughs from this device. You only need to do this once.</p>
+  <input id="pinin" type="password" inputmode="numeric" autocomplete="off" aria-label="Store PIN" style="margin-top:10px;font-size:22px;letter-spacing:.2em;text-align:center">
+  <p id="pinerr" role="alert" style="color:var(--warn);font-weight:600;min-height:1.4em"></p>
+  <div class="acts"><button class="pri" id="pinok">Save PIN</button></div>
+</div></div>
 <div id="ask" class="ask" hidden><div class="askbox" role="dialog" aria-modal="true" aria-labelledby="asktitle">
   <button class="askx" id="askx" aria-label="Close">✕</button>
   <h2 id="asktitle">Go back and finish?</h2><div id="askbody"></div>
@@ -140,12 +148,10 @@ textarea{min-height:96px;resize:vertical;margin-top:8px}
 </div></section>
 
 <script>
-/* PASTE YOUR DISCORD WEBHOOK URL BETWEEN THE QUOTES (Discord: channel settings → Integrations → Webhooks → Copy Webhook URL) */
-const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1579940715440373902/SkVYX5dKsUeKmCD0WDrMNGybDbXu3_SUj46NXJ62Ia6vYza2KDaJeOjk_L523rfGlTc6";
-/* OPTIONAL: to post inside a thread, paste the thread ID between the quotes (Discord: right-click the thread → Copy Thread ID). The webhook must belong to the thread's channel. */
-const DISCORD_THREAD_ID = "";
-/* OPTIONAL: webhook for a PRIVATE channel only you can see. When filled in, the form gets a "Private note" box that is sent only there, never to #shift-leaders. */
-const PRIVATE_WEBHOOK = "https://discord.com/api/webhooks/1580328297613754389/FnUAWTX88ke68Pg6rhApvf7SaFmvLyCCaZDt8xWcxN2yvwZMbzTmlu41tbjB5qrkWgwE";
+/* Address of your Cloudflare Worker (e.g. https://walkthrough-relay.yourname.workers.dev).
+   Never put a Discord webhook in this file: the Worker keeps the webhooks secret and checks the store PIN.
+   Leave it empty and the page only offers Copy report. */
+const WORKER_URL = "";
 </script>
 <script>
 {
@@ -215,7 +221,7 @@ function cardHTML(c){
   const v=st.v;let h=`<section class="card" id="sec-${c.id}" aria-labelledby="h-${c.id}"><h2 id="h-${c.id}">${esc(c.h)}<small id="c-${c.id}"></small></h2>`;
   if(c.kind==="nums")return h+`<div class="nums">${c.items.map(it=>`<label>${esc(it.l)}<input class="f${isTemp(c,it)&&isHot(v[it.id],it)?" hot":""}"${isTemp(c,it)?" data-temp":""} inputmode="${/smoothie/i.test(it.l)?"text":"decimal"}" data-id="${it.id}" value="${esc(v[it.id]??"")}" placeholder="${it.l==="Walk-in temp"||c.unit==="°F"?"°F":"#"}"></label>`).join("")}</div><div class="hotmsg" id="hm-${c.id}" role="alert">${hotMsg(c)}</div></section>`;
   if(c.kind==="chores"){const ph=photo();return h+`<p class="hint">Take a photo of the chore board.</p><div class="photo">${ph?`<img src="${ph}" alt="Chore board photo">`:""}<div class="acts"><label class="pri">${ph?"Retake photo":"Take a photo of the chore board"}<input type="file" accept="image/*" capture="environment" data-photo="${c.id}"></label>${ph?`<button data-rmphoto="${c.id}">Remove</button>`:""}</div><p class="hint" id="phn" role="status"></p></div></section>`}
-  if(c.kind==="private")return PRIVATE_WEBHOOK?h+`<p class="hint">🔒 Only the manager sees this. It isn't posted in #shift-leaders or included in the report.</p><textarea class="f" data-id="${c.id}" aria-label="Private note" placeholder="Anything you'd rather tell the manager privately">${esc(v[c.id]??"")}</textarea></section>`:"";
+  if(c.kind==="private")return WORKER_URL?h+`<p class="hint">🔒 Only the manager sees this. It isn't posted in #shift-leaders or included in the report.</p><textarea class="f" data-id="${c.id}" aria-label="Private note" placeholder="Anything you'd rather tell the manager privately">${esc(v[c.id]??"")}</textarea></section>`:"";
   if(c.kind==="callouts")return h+`<label class="cl">Who called out?<input class="f" data-id="${c.id}_out" value="${esc(v[c.id+"_out"]??"")}" placeholder="Name and reason, e.g. Sam (sick)"></label><label class="cl">Shout-outs 🙌<textarea class="f" data-id="${c.id}_shout" placeholder="Who did great, and what they did">${esc(v[c.id+"_shout"]??"")}</textarea></label></section>`;
   if(c.kind==="notes"||c.kind==="broken")return h+`<textarea class="f" data-id="${c.id}" aria-label="${esc(c.h)}" placeholder="${c.kind==="broken"?"What's broken, and where":"Anything the next lead or the manager should know"}">${esc(v[c.id]??"")}</textarea></section>`;
   if(c.blends)h+=`<div class="pairs"><span class="hd">${esc(c.blends)}</span><span class="hd">Lbs.</span>${Array.from({length:5},(_,i)=>{const b=v[c.id+"_b"+i]??"",oth=b==="__other"||(b&&!BLENDS.includes(b)),ot=b==="__other"?(v[c.id+"_o"+i]??""):oth?b:"";
@@ -246,7 +252,7 @@ function render(){
   ["day","closing"].forEach(s=>$("b-"+s).setAttribute("aria-pressed",s===sheet));
   $("who").value=st.who||"";$("date").value=st.date||"";$("time").value=st.time||"";
   const short=h=>h.replace(/\*$/,"").replace(/\?$/,"").replace("In the walk-in","Walk-in").replace("Shift lead corner","Shift lead").replace("Lobby & appearance","Lobby").replace("Chore assignments","Chore board").replace("Broken equipment","Broken");
-  $("jump").innerHTML=S.cards.filter(c=>c.kind!=="private"||PRIVATE_WEBHOOK).map(c=>`<a href="#sec-${c.id}" data-j="${c.id}">${esc(short(c.h))}</a>`).join("")+`<a href="#send-sec" class="send">Send ↓</a>`;
+  $("jump").innerHTML=S.cards.filter(c=>c.kind!=="private"||WORKER_URL).map(c=>`<a href="#sec-${c.id}" data-j="${c.id}">${esc(short(c.h))}</a>`).join("")+`<a href="#send-sec" class="send">Send ↓</a>`;
   $("grid").innerHTML=S.cards.map(cardHTML).join("");$("out").hidden=true;$("note").textContent="";arm(false);progress();
 }
 
@@ -346,7 +352,7 @@ $("copy").onclick=()=>{if(needName())return;ask(doCopy,"copy")};
 async function doCopy(){stamp();const t=report(),box=$("out");
   try{await navigator.clipboard.writeText(t);box.hidden=true;$("note").textContent="Report copied. Paste it in #shift-leaders on Discord."+(photo()?" Post the chore board photo there too.":"")}
   catch(e){box.hidden=false;box.value=t;box.focus();box.select();$("note").textContent="Copy was blocked. The report is in the box below: select it all and copy."}}
-if(DISCORD_WEBHOOK){$("send").hidden=false;$("copy").classList.remove("pri");$("copy").classList.add("lnk");$("copy").textContent="Can't send? Copy the report instead";$("rhint").textContent="Tap Send when you're done. It posts to #shift-leaders with the full walkthrough attached."}
+if(WORKER_URL){$("send").hidden=false;$("copy").classList.remove("pri");$("copy").classList.add("lnk");$("copy").textContent="Can't send? Copy the report instead";$("rhint").textContent="Tap Send when you're done. It posts to #shift-leaders with the full walkthrough attached."}
 const disarmSend=()=>{$("send").textContent=st.sentAt?"Sent ✓ — send again":"Send to #shift-leaders"};
 /* Before anything goes out: list skipped items and ✗ items with no reason, and offer to go back to them. */
 function issues(){const S=SHEETS[sheet],sk=[],why=[];
@@ -371,25 +377,48 @@ function ask(go,verb){const {sk,why}=issues(),sent=st.sentAt&&verb==="send";
 $("askgo").onclick=()=>{const g=askGo;closeAsk();if(g)g()};$("askx").onclick=closeAsk;
 $("ask").addEventListener("click",e=>{if(e.target.id==="ask")closeAsk()});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("ask").hidden)closeAsk()});
 $("send").onclick=()=>{if(needName())return;ask(doSend,"send")};
+/* Store PIN: asked once per device, checked by the Worker, never stored in this file. */
+const PINKEY="walk.pin";
+const getPin=()=>{try{return localStorage.getItem(PINKEY)||""}catch(e){return ""}};
+const setPin=v=>{try{v?localStorage.setItem(PINKEY,v):localStorage.removeItem(PINKEY)}catch(e){}};
+const W=path=>WORKER_URL.replace(/\/+$/,"")+path;
+function askPin(msg){return new Promise(res=>{const box=$("pinbox"),inp=$("pinin"),err=$("pinerr");
+  err.textContent=msg||"";inp.value="";box.hidden=false;setTimeout(()=>inp.focus(),50);
+  const done=v=>{box.hidden=true;$("pinok").onclick=$("pinx").onclick=inp.onkeydown=null;res(v)};
+  $("pinx").onclick=()=>done(null);
+  inp.onkeydown=e=>{if(e.key==="Enter")$("pinok").click();if(e.key==="Escape")done(null)};
+  $("pinok").onclick=async()=>{const v=inp.value.trim();if(!v){err.textContent="Enter the store PIN.";return}
+    $("pinok").disabled=true;err.textContent="Checking…";
+    try{const fd=new FormData();fd.append("pin",v);const r=await fetch(W("/check"),{method:"POST",body:fd});
+      if(r.ok){setPin(v);$("pinok").disabled=false;done(v);return}
+      err.textContent=r.status===401?"That PIN isn't right. Ask a manager for the store PIN.":r.status===429?"Too many wrong tries. Wait 15 minutes and try again.":"Couldn't check the PIN right now. Try again."}
+    catch(e){err.textContent="Couldn't reach the server. Check the Wi-Fi and try again."}
+    $("pinok").disabled=false}})}
 async function doSend(){const b=$("send");
+  let pin=getPin()||await askPin();if(!pin)return;
   b.disabled=true;stamp();$("note").textContent="Sending…";
   try{const dt=st.date||today(),base=(sheet==="day"?"day-shift":"closing")+"-walkthrough-"+dt,img="chore-board-"+dt+".jpg",fd=new FormData();
     const E1=embed(img),self=/^https?:/.test(location.protocol)?location.origin+location.pathname:"";
+    fd.append("pin",pin);
     fd.append("payload_json",JSON.stringify({embeds:self?[E1,{color:E1.color,description:`-# [📋 Start a new walkthrough](${self})`}]:[E1],allowed_mentions:{parse:[]}}));
     fd.append("files[0]",new Blob([fullText()],{type:"text/plain"}),base+".txt");
     if(photo())fd.append("files[1]",toBlob(photo()),img);
-    const url=DISCORD_WEBHOOK+(DISCORD_THREAD_ID?(DISCORD_WEBHOOK.includes("?")?"&":"?")+"thread_id="+encodeURIComponent(DISCORD_THREAD_ID):"");
-    const r=await fetch(url,{method:"POST",body:fd});if(!r.ok)throw new Error(r.status);
     const pc=SHEETS[sheet].cards.find(c=>c.kind==="private"),pn=pc&&String(st.v[pc.id]||"").trim();
-    if(PRIVATE_WEBHOOK&&pn){const R=summary();try{const r2=await fetch(PRIVATE_WEBHOOK,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({allowed_mentions:{parse:[]},embeds:[{title:"🔒 Private note · "+(sheet==="day"?"Day shift walkthrough":"Closing walkthrough"),description:R.who+"\n\n"+cut(md(pn).replace(/ \/ /g,"\n"),3900),color:0x5865F2}]})});if(!r2.ok)throw 0}catch(e){$("note").textContent="The walkthrough posted, but the private note didn't send. Try Send again or tell the manager directly.";st.sentAt=Date.now();save();disarmSend();b.disabled=false;return}}
-    $("note").textContent="Sent to #shift-leaders at "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+".";$("out").hidden=true;st.sentAt=Date.now();save();disarmSend()}
+    if(pn){const R=summary();fd.append("private",JSON.stringify({title:"🔒 Private note · "+(sheet==="day"?"Day shift walkthrough":"Closing walkthrough"),description:R.who+"\n\n"+cut(md(pn).replace(/ \/ /g,"\n"),3900)}))}
+    const r=await fetch(W("/send"),{method:"POST",body:fd});let j={};try{j=await r.json()}catch(e){}
+    if(r.status===401){setPin("");b.disabled=false;$("note").textContent="";const np=await askPin("The store PIN has changed. Enter the new one.");if(np)return doSend();return}
+    if(r.status===429){$("note").textContent=j.error==="locked"?"Too many wrong PIN tries. Wait 15 minutes, then send again.":"Too many reports sent from here in the last hour. Try again later, or use Copy report.";b.disabled=false;return}
+    if(!r.ok)throw new Error(r.status);
+    const t=new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+    $("note").textContent=j.private==="failed"?`The walkthrough posted at ${t}, but the private note didn't send. Tell the manager directly.`:`Sent to #shift-leaders at ${t}.`;
+    $("out").hidden=true;st.sentAt=Date.now();save();disarmSend()}
   catch(e){$("note").textContent="Couldn't send to Discord. Use Copy report and paste it in #shift-leaders instead."}
   b.disabled=false}
 let armed=false,armT=0;
 function arm(on){armed=on;clearTimeout(armT);$("clear").textContent=on?"Tap again to clear everything":"Clear this sheet";$("clear").style.borderColor=on?"var(--red)":"";$("clear").style.color=on?"var(--red)":"";if(on)armT=setTimeout(()=>arm(false),4000)}
 $("clear").onclick=()=>{if(!armed)return arm(true);st={day:today(),who:st.who,v:{}};save();setPhoto("");render();disarmSend();$("note").textContent="Sheet cleared."};
 
-load();render();if(DISCORD_WEBHOOK)disarmSend();
+load();render();if(WORKER_URL)disarmSend();
 }
 </script>
 </body>
